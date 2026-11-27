@@ -1,5 +1,7 @@
 import os
 import sqlite3
+from contextlib import contextmanager
+from typing import Iterator
 
 DB_PATH = os.environ.get("SWIFTROUTE_DB", "swiftroute.db")
 
@@ -19,10 +21,16 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
-def init_db() -> None:
+@contextmanager
+def connection() -> Iterator[sqlite3.Connection]:
     conn = connect()
     try:
-        conn.executescript(SCHEMA)
+        yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+def init_db() -> None:
+    with connection() as conn:
+        conn.executescript(SCHEMA)
