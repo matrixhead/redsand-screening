@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, store
-from .models import Entry, EntryCreate, EntryUpdate
+from .models import Entry, EntryCreate, EntryData, EntryUpdate
 
 
 @asynccontextmanager
@@ -28,6 +28,12 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/api/schema/entry-data")
+def entry_data_schema() -> dict:
+    """JSON Schema for the `data` field, generated from EntryData."""
+    return EntryData.model_json_schema()
+
+
 @app.get("/api/entries", response_model=list[Entry])
 def list_entries(limit: int = Query(100, ge=1, le=500)) -> list[Entry]:
     return [Entry(**row) for row in store.list_entries(limit)]
@@ -35,12 +41,19 @@ def list_entries(limit: int = Query(100, ge=1, le=500)) -> list[Entry]:
 
 @app.post("/api/entries", response_model=Entry, status_code=status.HTTP_201_CREATED)
 def create_entry(payload: EntryCreate) -> Entry:
-    return Entry(**store.create_entry(payload.note, payload.data))
+    data = payload.data.model_dump(exclude_none=True) if payload.data is not None else {}
+    return Entry(**store.create_entry(payload.note, data))
 
 
 @app.patch("/api/entries/{entry_id}", response_model=Entry)
 def update_entry(entry_id: int, payload: EntryUpdate) -> Entry:
     fields = payload.model_dump(exclude_unset=True)
+    if "data" in payload.model_fields_set:
+        # `data` is replaced wholesale: a PATCH carrying data is the full form.
+        fields["data"] = (
+            payload.data.model_dump(exclude_none=True) if payload.data is not None else {}
+        )
+
     entry = store.update_entry(entry_id, fields)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
