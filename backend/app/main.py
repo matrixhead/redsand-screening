@@ -39,6 +39,14 @@ def list_entries(limit: int = Query(100, ge=1, le=500)) -> list[Entry]:
     return [Entry(**row) for row in store.list_entries(limit)]
 
 
+@app.get("/api/entries/{entry_id}", response_model=Entry)
+def get_entry(entry_id: int) -> Entry:
+    entry = store.get_entry(entry_id)
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    return Entry(**entry)
+
+
 @app.post("/api/entries", response_model=Entry, status_code=status.HTTP_201_CREATED)
 def create_entry(payload: EntryCreate) -> Entry:
     data = payload.data.model_dump(exclude_none=True) if payload.data is not None else {}

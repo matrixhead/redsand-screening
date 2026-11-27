@@ -1,10 +1,31 @@
 const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
-async function request(path) {
-  const res = await fetch(`${API}${path}`)
-  if (!res.ok) throw new Error(`Request failed: ${res.status}`)
+async function request(path, options) {
+  const res = await fetch(`${API}${path}`, options)
+  if (!res.ok) {
+    const error = new Error(`Request failed: ${res.status}`)
+    error.status = res.status
+    throw error
+  }
   return res.json()
 }
 
-export const listEntries = (limit = 100) =>
-  request(`/api/entries?limit=${limit}`)
+export const listEntries = (limit = 100) => request(`/api/entries?limit=${limit}`)
+
+export const getEntry = (id) => request(`/api/entries/${id}`)
+
+export const getEntryDataSchema = () => request('/api/schema/entry-data')
+
+export const createEntry = (entry) =>
+  request('/api/entries', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(entry),
+  })
+
+export const updateEntry = (id, changes) =>
+  request(`/api/entries/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
