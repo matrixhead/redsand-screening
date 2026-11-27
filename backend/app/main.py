@@ -49,20 +49,19 @@ def get_entry(entry_id: int) -> Entry:
 
 @app.post("/api/entries", response_model=Entry, status_code=status.HTTP_201_CREATED)
 def create_entry(payload: EntryCreate) -> Entry:
-    data = payload.data.model_dump(exclude_none=True) if payload.data is not None else {}
-    return Entry(**store.create_entry(payload.note, data))
+    return Entry(**store.create_entry(payload.data.model_dump(exclude_none=True)))
 
 
 @app.patch("/api/entries/{entry_id}", response_model=Entry)
 def update_entry(entry_id: int, payload: EntryUpdate) -> Entry:
-    fields = payload.model_dump(exclude_unset=True)
+    data = None
     if "data" in payload.model_fields_set:
         # `data` is replaced wholesale: a PATCH carrying data is the full form.
-        fields["data"] = (
+        data = (
             payload.data.model_dump(exclude_none=True) if payload.data is not None else {}
         )
 
-    entry = store.update_entry(entry_id, fields)
+    entry = store.update_entry(entry_id, data)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
     return Entry(**entry)

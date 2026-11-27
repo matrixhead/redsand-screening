@@ -5,11 +5,11 @@ from typing import Any
 
 from .db import connection
 
-_COLUMNS = "id, note, data"
+_COLUMNS = "id, data"
 
 
 def _row_to_entry(row) -> dict[str, Any]:
-    return {"id": row["id"], "note": row["note"], "data": json.loads(row["data"])}
+    return {"id": row["id"], "data": json.loads(row["data"])}
 
 
 def list_entries(limit: int = 100) -> list[dict[str, Any]]:
@@ -28,11 +28,10 @@ def get_entry(entry_id: int) -> dict[str, Any] | None:
     return _row_to_entry(row) if row else None
 
 
-def create_entry(note: str | None, data: dict[str, Any]) -> dict[str, Any]:
+def create_entry(data: dict[str, Any]) -> dict[str, Any]:
     with connection() as conn:
         cursor = conn.execute(
-            "INSERT INTO entries (note, data) VALUES (?, ?)",
-            (note, json.dumps(data)),
+            "INSERT INTO entries (data) VALUES (?)", (json.dumps(data),)
         )
         row = conn.execute(
             f"SELECT {_COLUMNS} FROM entries WHERE id = ?", (cursor.lastrowid,)
@@ -40,20 +39,12 @@ def create_entry(note: str | None, data: dict[str, Any]) -> dict[str, Any]:
     return _row_to_entry(row)
 
 
-def update_entry(entry_id: int, fields: dict[str, Any]) -> dict[str, Any] | None:
-    """Update only the given fields. Returns None when the entry does not exist."""
-    values: list[Any] = []
-    assignments: list[str] = []
-    for column in ("note", "data"):
-        if column in fields:
-            value = fields[column]
-            assignments.append(f"{column} = ?")
-            values.append(json.dumps(value) if column == "data" else value)
-
-    if assignments:
+def update_entry(entry_id: int, data: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Replace the record. Returns None when the entry does not exist."""
+    if data is not None:
         with connection() as conn:
             conn.execute(
-                f"UPDATE entries SET {', '.join(assignments)} WHERE id = ?",
-                (*values, entry_id),
+                "UPDATE entries SET data = ? WHERE id = ?",
+                (json.dumps(data), entry_id),
             )
     return get_entry(entry_id)

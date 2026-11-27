@@ -3,6 +3,11 @@ import { initialValues, kindValues, labelOf, toPayload, unwrap } from './schema'
 
 const NUMERIC = ['number', 'integer']
 
+// `unstructured` is the "no kind" choice: the select shows it as the empty
+// option instead of a kind an operator has to read and understand.
+const NO_KIND = 'unstructured'
+const NO_KIND_LABEL = 'No kind'
+
 // One control per schema field. Nested records become fieldsets, so adding a
 // field on the backend shows up here without touching this file.
 function Fields({ node, root, value, onChange, depth = 0 }) {
@@ -11,6 +16,8 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
   return Object.entries(unwrap(node, root).properties ?? {}).map(([key, field]) => {
     // Nested `kind` is implied by the branch; top-level `kind` is the selector.
     if (depth > 0 && key === 'kind') return null
+    // The note has its own control above the schema fields.
+    if (depth === 0 && key === 'note') return null
 
     const resolved = unwrap(field, root)
     // Only the branch matching the chosen kind is shown.
@@ -36,13 +43,29 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
     }
 
     if (resolved.enum) {
+      // "No kind" is a real value, but it reads as an empty choice, so it leads
+      // the list with an empty option value.
+      const choices = resolved.enum.map((option) =>
+        option === NO_KIND
+          ? { value: '', label: NO_KIND_LABEL }
+          : { value: option, label: labelOf(option) },
+      )
+      const blank = choices.findIndex((choice) => choice.value === '')
+      if (blank > 0) choices.unshift(...choices.splice(blank, 1))
+
+      const chosen = value[key] === NO_KIND ? '' : (value[key] ?? '')
+
       return (
         <label key={key} className="field" htmlFor={id}>
           <span>{label}</span>
-          <select id={id} value={value[key] ?? ''} onChange={(e) => set(e.target.value)}>
-            {resolved.enum.map((option) => (
-              <option key={option} value={option}>
-                {labelOf(option)}
+          <select
+            id={id}
+            value={chosen}
+            onChange={(e) => set(e.target.value === '' ? NO_KIND : e.target.value)}
+          >
+            {choices.map((choice) => (
+              <option key={choice.value || NO_KIND} value={choice.value}>
+                {choice.label}
               </option>
             ))}
           </select>
@@ -84,14 +107,13 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
 }
 
 export default function SchemaForm({ schema, entry, saving, error, onSubmit, onCancel }) {
-  const [note, setNote] = useState(entry?.note ?? '')
   const [values, setValues] = useState(() =>
     initialValues(schema, schema, 0, entry?.data ?? {}),
   )
 
   function submit(event) {
     event.preventDefault()
-    onSubmit({ note: note.trim() || null, data: toPayload(values, schema) })
+    onSubmit({ data: toPayload(values, schema) })
   }
 
   return (
@@ -101,8 +123,8 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
         <textarea
           id="note"
           rows={2}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
+          value={values.note ?? ''}
+          onChange={(e) => setValues({ ...values, note: e.target.value })}
         />
       </label>
 

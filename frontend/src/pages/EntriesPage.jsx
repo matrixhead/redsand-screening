@@ -32,8 +32,10 @@ export default function EntriesPage() {
           {entries.map((entry) => (
             <li key={entry.id}>
               <a href={`#/entries/${entry.id}`}>
-                {entry.data?.kind && <small>{entry.data.kind.replaceAll('_', ' ')}</small>}
-                <span>{entry.note || <em>No note</em>}</span>
+                {entry.data?.kind && entry.data.kind !== 'unstructured' && (
+                  <small>{entry.data.kind.replaceAll('_', ' ')}</small>
+                )}
+                <span>{entry.data?.note || <em>No note</em>}</span>
               </a>
             </li>
           ))}

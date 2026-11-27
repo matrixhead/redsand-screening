@@ -1,21 +1,27 @@
 """Entry payload models.
 
-`EntryData` is the formal shape of the `data` JSON column: the single place
-the structured record is declared, and what writes are validated against.
-Reads never come through it (see `Entry`), so older rows always still list.
+`EntryData` is the formal shape of an entry: the single place the structured
+record is declared, and what writes are validated against. Everything an
+operator saves lives in it, including the free-text `note`, so a row is just
+an id plus this record. Reads never come through it (see `Entry`), so older
+rows always still list.
 
 Nesting, one level at a time:
 
     EntryData
-      kind: "field_update" | "customer_ticket"
+      note: str
+      kind: "field_update" | "customer_ticket" | "unstructured"
       field_update: FieldUpdate
         unsuccessful_delivery: UnsuccessfulDelivery
       customer_ticket: CustomerTicket
 
-Growing this: add a model, then one optional field on `EntryData`. Every field
-is optional because operators save partial forms and the prefill assistant is
-allowed to leave gaps; unknown keys are rejected so typos surface instead of
-being stored.
+A kind that owns no fields needs no branch: `unstructured` is just a note.
+Branch fields exist only to hold data, never to mirror the `kind` value.
+
+Growing this: add a model, add `"name"` to `Kind`, then one optional field on
+`EntryData` named after it. Every field is optional because operators save
+partial forms and the prefill assistant is allowed to leave gaps; unknown keys
+are rejected so typos surface instead of being stored.
 """
 
 from typing import Any, Literal
@@ -24,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # --- Types ------------------------------------------------------------------
 
-Kind = Literal["field_update", "customer_ticket"]
+Kind = Literal["field_update", "customer_ticket", "unstructured"]
 
 
 # --- Bases ------------------------------------------------------------------
@@ -62,8 +68,10 @@ class CustomerTicket(_Record):
 
 
 class EntryData(_Record):
-    """The structured record saved with an entry."""
+    """The record saved with an entry. A kind with no fields of its own
+    (`"unstructured"`) adds nothing here; the note carries the whole record."""
 
+    note: str | None = None
     field_update: FieldUpdate | None = None
     customer_ticket: CustomerTicket | None = None
 
@@ -71,13 +79,15 @@ class EntryData(_Record):
 # --- Request payloads -------------------------------------------------------
 
 
-class EntryCreate(BaseModel):
-    note: str | None = None
+class EntryCreate(_Strict):
+    """POST body. The record carries its own note, so there is nothing beside it."""
+
     data: EntryData = Field(default_factory=EntryData)
 
 
-class EntryUpdate(BaseModel):
-    note: str | None = None
+class EntryUpdate(_Strict):
+    """PATCH body. `data` replaces the whole record; omitting it changes nothing."""
+
     data: EntryData | None = None
 
 
@@ -89,5 +99,4 @@ class Entry(BaseModel):
     change still list instead of blocking the operator."""
 
     id: int
-    note: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
