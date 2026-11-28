@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { createEntry, getEntryDataSchema, listEntries } from '../api'
-import { kindValues } from '../schema'
+import { kindValues, labelOf } from '../schema'
 
 export default function EntriesPage() {
   const [entries, setEntries] = useState([])
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [noteOnlyKind, setNoteOnlyKind] = useState(null)
+  const [kinds, setKinds] = useState([])
+  const [quickKind, setQuickKind] = useState('')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -17,10 +18,7 @@ export default function EntriesPage() {
       .then(([loadedEntries, schema]) => {
         if (!live) return
         setEntries(loadedEntries)
-        // A kind with no branch of its own holds nothing but the note.
-        setNoteOnlyKind(
-          kindValues(schema).find((kind) => !schema.properties?.[kind]) ?? null,
-        )
+        setKinds(kindValues(schema))
       })
       .catch(() => {
         if (live) setError('Could not reach the server.')
@@ -36,11 +34,11 @@ export default function EntriesPage() {
   function addQuickEntry(event) {
     event.preventDefault()
     const text = note.trim()
-    if (!text) return
+    if (!text || !quickKind) return
 
     setSaving(true)
     setSaveError(null)
-    createEntry({ data: { kind: noteOnlyKind, note: text } })
+    createEntry({ data: { kind: quickKind, note: text } })
       .then((entry) => {
         // Same order as the list endpoint: newest first.
         setEntries((current) => [entry, ...current])
@@ -59,7 +57,7 @@ export default function EntriesPage() {
         </a>
       </header>
 
-      {noteOnlyKind && (
+      {kinds.length > 0 && (
         <form className="panel quick" onSubmit={addQuickEntry}>
           <label className="field" htmlFor="quick-note">
             <span>Quick note</span>
@@ -70,8 +68,26 @@ export default function EntriesPage() {
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
+          <label className="field" htmlFor="quick-kind">
+            <span>Kind</span>
+            <select
+              id="quick-kind"
+              value={quickKind}
+              onChange={(e) => setQuickKind(e.target.value)}
+              required
+            >
+              <option value="" disabled>
+                Choose…
+              </option>
+              {kinds.map((kind) => (
+                <option key={kind} value={kind}>
+                  {labelOf(kind)}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="actions">
-            <button type="submit" disabled={saving || !note.trim()}>
+            <button type="submit" disabled={saving || !note.trim() || !quickKind}>
               {saving ? 'Adding…' : 'Add'}
             </button>
           </div>
@@ -90,8 +106,8 @@ export default function EntriesPage() {
           {entries.map((entry) => (
             <li key={entry.id}>
               <a href={`#/entries/${entry.id}`}>
-                {entry.data?.kind && entry.data.kind !== noteOnlyKind && (
-                  <small>{entry.data.kind.replaceAll('_', ' ')}</small>
+                {entry.data?.kind && (
+                  <small>{labelOf(entry.data.kind)}</small>
                 )}
                 <span>{entry.data?.note || <em>No note</em>}</span>
               </a>

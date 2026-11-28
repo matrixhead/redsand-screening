@@ -23,35 +23,48 @@ export function unwrap(schema, root) {
   return node
 }
 
-// The values of the `kind` enum, which also name the properties to hide.
-export function kindValues(root) {
-  const kind = root.properties?.kind
-  return kind ? (unwrap(kind, root).enum ?? []) : []
+// The values of a record's `kind` enum. A nested record uses it to say which
+// of its alternatives the form should show.
+export function kindValues(node) {
+  const kind = node?.properties?.kind
+  return kind ? (unwrap(kind, node).enum ?? []) : []
+}
+
+// A field that may be null can be left unanswered.
+export function isOptional(schema, root) {
+  const node = resolve(schema, root)
+  const options = node.anyOf ?? node.oneOf
+  return Array.isArray(options) && options.some((option) => option.type === 'null')
 }
 
 // Starting state for the form: one entry per field the schema declares, seeded
 // from a saved record when editing. Keys outside the schema are ignored.
-export function initialValues(node, root, depth = 0, seed = {}) {
+export function initialValues(node, root, seed = {}) {
+  const local = unwrap(node, root)
   const values = {}
-  for (const [key, field] of Object.entries(unwrap(node, root).properties ?? {})) {
-    // A nested record's `kind` is implied by the branch that contains it.
-    if (depth > 0 && key === 'kind') continue
-
+  for (const [key, field] of Object.entries(local.properties ?? {})) {
     const saved = seed?.[key]
     const resolved = unwrap(field, root)
     if (resolved.enum) {
-      // A new entry starts with no choice made, which is the leading empty
-      // option. Prefill can then fill a kind without overwriting a real pick.
+      // A new entry starts with no choice made, which is the empty option.
+      // Prefill can then fill a kind without overwriting a real pick.
       values[key] = resolved.enum.includes(saved)
         ? saved
         : (resolved.default ?? '')
     } else if (resolved.properties) {
-      values[key] = initialValues(field, root, depth + 1, saved)
+      values[key] = initialValues(field, root, saved)
     } else if (resolved.type === 'boolean') {
       values[key] = typeof saved === 'boolean' ? saved : (resolved.default ?? false)
     } else {
       values[key] = saved ?? ''
     }
+  }
+
+  // Rows saved before a record had a `kind` still show the record they hold.
+  const kinds = kindValues(local)
+  if (kinds.length > 0 && !kinds.includes(values.kind)) {
+    const filled = kinds.find((kind) => seed?.[kind] && typeof seed[kind] === 'object')
+    if (filled) values.kind = filled
   }
   return values
 }
@@ -82,13 +95,24 @@ export function prune(value) {
   return value
 }
 
-// The payload: blanks pruned, and only the branch matching `kind` kept.
+// The payload: only the chosen alternative in each record, then blanks pruned.
 export function toPayload(values, root) {
-  const data = prune(values) ?? {}
-  for (const branch of kindValues(root)) {
-    if (branch !== data.kind) delete data[branch]
+  return prune(keepChosen(values, root, root)) ?? {}
+}
+
+// Walk the record and drop every alternative its `kind` does not select. This
+// applies at each level, so a nested report follows the same rule as the entry.
+function keepChosen(value, node, root) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const local = unwrap(node, root)
+  const properties = local.properties ?? {}
+  const kinds = kindValues(local)
+  const kept = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (kinds.includes(key) && value.kind !== key) continue
+    kept[key] = properties[key] ? keepChosen(item, properties[key], root) : item
   }
-  return data
+  return kept
 }
 
 // Only blanks are filled: anything the operator typed or picked wins.

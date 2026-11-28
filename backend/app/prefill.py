@@ -22,7 +22,10 @@ choose and extract at the same time.
 When the form already carries a kind, that first question is skipped: the
 operator has answered it, and the assistant only fills fields. Left to guess,
 a model this small usually guesses wrong, so its answer is a fallback, not the
-normal path.
+normal path. The same goes for the record inside the kind: if the operator has
+picked one, the grammar offers only that record, so the reply cannot land in
+its sibling. With no such choice, both are offered and `_settle` keeps the
+first one the note supports.
 
 Two things are deliberately not left to the model. It is never asked for
 `note`, which is the operator's own text, nor told about fields the server owns,
@@ -60,10 +63,16 @@ def _proposal_schema() -> dict[str, Any]:
     properties = schema.get("properties", {})
     properties.pop("kind", None)
     properties.pop("note", None)
+    if "kind" in schema.get("required", []):
+        schema["required"].remove("kind")
+    if "note" in schema.get("required", []):
+        schema["required"].remove("note")
     for name in [name for name, field in properties.items() if field.get("readOnly")]:
         properties.pop(name)
     for definition in schema.get("$defs", {}).values():
         definition.get("properties", {}).pop("kind", None)
+        if "kind" in definition.get("required", []):
+            definition["required"].remove("kind")
     return schema
 
 
@@ -77,23 +86,66 @@ def _resolve(node: dict[str, Any], root: dict[str, Any]) -> dict[str, Any]:
     return node
 
 
-def _guide(node: dict[str, Any], root: dict[str, Any], prefix: str = "") -> list[str]:
-    """One line per settable field: its path, what it means, and its values."""
+def _paths(node: dict[str, Any], root: dict[str, Any], prefix: str = "") -> list[str]:
+    """Dotted paths, for when several records share the prompt.
+
+    The full branch needs `record.field:` to keep sibling records apart; with
+    only one record offered, `_tree` reads better.
+    """
     lines: list[str] = []
     for name, field in (node.get("properties") or {}).items():
         resolved = _resolve(field, root)
         path = f"{prefix}{name}"
         text = " ".join((field.get("description") or resolved.get("description") or "").split())
-
-        if resolved.get("properties"):
-            lines.append(f"{path}: {text}" if text else path)
-            lines.extend(_guide(resolved, root, f"{path}."))
-        elif resolved.get("enum"):
+        if resolved.get("enum"):
             values = " | ".join(resolved["enum"])
-            lines.append(f"{path}: {text} One of {values}." if text else f"{path}: {values}.")
-        else:
-            lines.append(f"{path}: {text}" if text else path)
+            text = f"{text} One of {values}." if text else f"One of {values}."
+        lines.append(f"{path}: {text}" if text else path)
+        if resolved.get("properties"):
+            lines.extend(_paths(resolved, root, f"{path}."))
     return lines
+
+
+def _tree(node: dict[str, Any], root: dict[str, Any], depth: int = 0) -> list[str]:
+    """Indented names, for a single record: heading first, fields beneath it.
+
+    The model follows a form laid out this way more reliably than the same
+    record under long `a.b.c:` prefixes.
+    """
+    lines: list[str] = []
+    indent = "  " * depth
+    for name, field in (node.get("properties") or {}).items():
+        resolved = _resolve(field, root)
+        text = " ".join((field.get("description") or resolved.get("description") or "").split())
+        if resolved.get("enum"):
+            values = " | ".join(resolved["enum"])
+            text = f"{text} One of {values}." if text else f"One of {values}."
+        lines.append(f"{indent}{name}: {text}" if text else f"{indent}{name}")
+        if resolved.get("properties"):
+            lines.extend(_tree(resolved, root, depth + 1))
+    return lines
+
+
+def _guide(
+    node: dict[str, Any], root: dict[str, Any], record: str | None = None
+) -> list[str]:
+    """One line per field, laid out for what the prompt actually offers."""
+    return _tree(node, root) if record else _paths(node, root)
+
+
+def _records(name: str, root: dict[str, Any] | None = None) -> list[str]:
+    """The nested records inside a branch, in schema order.
+
+    A record is any property that is itself an object; plain fields such as a
+    subject are not. This keeps the filter free of domain names.
+    """
+    root = root or _SCHEMA
+    branch = _resolve(root["properties"][name], root)
+    return [
+        key
+        for key, field in (branch.get("properties") or {}).items()
+        if _resolve(field, root).get("properties")
+    ]
 
 
 _SCHEMA = _proposal_schema()
@@ -109,8 +161,7 @@ _KINDS = "\n".join(
 HEAD = (
     "Turn a note into a record.\n"
     "Use only these fields. Omit anything the note does not state. "
-    "Never invent a value. Fill each field with only the part of the note "
-    "that belongs in it.\n\n"
+    "Never invent a value. Copy ids, names and times exactly as written.\n\n"
 )
 ASK = "Which kind of record is this note? Answer with one.\n\n" + _KINDS + "\n"
 
@@ -125,14 +176,25 @@ def _kind_response() -> dict[str, Any]:
     }
 
 
-def _branch_response(name: str) -> dict[str, Any]:
-    """One branch, alone, so there is nothing else to fill by mistake."""
+def _branch_response(name: str, record: str | None = None) -> dict[str, Any]:
+    """One branch, alone, so there is nothing else to fill by mistake.
+
+    Given a `record` inside that branch, its siblings are dropped too: the
+    operator already chose the one that should be filled.
+    """
+    schema = copy.deepcopy(_SCHEMA)
+    branch = _resolve(schema["properties"][name], schema)
+    records = _records(name, schema)
+    if record in records:
+        for other in records:
+            if other != record:
+                branch["properties"].pop(other)
     return {
         "title": "Proposal",
         "type": "object",
-        "properties": {name: _SCHEMA["properties"][name]},
+        "properties": {name: schema["properties"][name]},
         "required": [name],
-        "$defs": _SCHEMA["$defs"],
+        "$defs": schema["$defs"],
         "additionalProperties": False,
     }
 
@@ -174,7 +236,8 @@ def _settle(values: dict[str, Any], note: str) -> dict[str, Any] | None:
 
     Inside a kind the records are alternatives -- a delivery either went
     through or it did not -- so only the first one that the note supports is
-    kept. Kept values and plain fields stay as they are.
+    kept, and its name becomes the kind the form shows. The name doubles as
+    the enum value, which is why no separate translation is needed.
     """
     grounded = _stated(values, note)
     if not isinstance(grounded, dict):
@@ -182,6 +245,8 @@ def _settle(values: dict[str, Any], note: str) -> dict[str, Any] | None:
     reports = [name for name, value in grounded.items() if isinstance(value, dict)]
     for name in reports[1:]:
         grounded.pop(name)
+    if reports:
+        grounded["kind"] = reports[0]
     return grounded or None
 
 
@@ -195,12 +260,15 @@ def _ask_kind(note: str) -> str | None:
     return chosen if chosen in BRANCHES else None
 
 
-def prefill(note: str, kind: Kind | None = None) -> dict[str, Any]:
+def prefill(
+    note: str, kind: Kind | None = None, record: str | None = None
+) -> dict[str, Any]:
     """Proposed `data` values, or {} when the assistant cannot help.
 
-    `kind` is the choice already on the form. Passed in, it is trusted and the
-    assistant only fills fields; omitted, it has to read the note for a kind
-    too, which is the part a small model does worst.
+    `kind` and `record` are the choices already on the form. Passed in, they
+    are trusted and the assistant only fills fields; omitted, it has to read
+    the note for them, which is the part a small model does worst. An unknown
+    record is ignored, leaving both offered.
     """
     text = note.strip()
     if not text:
@@ -211,8 +279,8 @@ def prefill(note: str, kind: Kind | None = None) -> dict[str, Any]:
         return {}
 
     try:
-        schema = _branch_response(name)
-        system = HEAD + "\n".join(_guide(schema, schema))
+        schema = _branch_response(name, record)
+        system = HEAD + "\n".join(_guide(schema, schema, record))
         proposal = _chat(schema).invoke([SystemMessage(system), HumanMessage(text)])
     except Exception:
         return {}
@@ -245,8 +313,11 @@ def warmup(pause: float = 1.5, tries: int = 20) -> None:
     try:
         _chat(_kind_response()).invoke([SystemMessage(ASK), HumanMessage("warm up")])
         for name in BRANCHES:
-            schema = _branch_response(name)
-            system = HEAD + "\n".join(_guide(schema, schema))
-            _chat(schema).invoke([SystemMessage(system), HumanMessage("warm up")])
+            # The full branch, then each record on its own: the form may carry
+            # either, and a grammar compiles only the first time it is seen.
+            for record in [None, *_records(name)]:
+                schema = _branch_response(name, record)
+                system = HEAD + "\n".join(_guide(schema, schema, record))
+                _chat(schema).invoke([SystemMessage(system), HumanMessage("warm up")])
     except Exception:
         pass

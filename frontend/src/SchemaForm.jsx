@@ -1,30 +1,27 @@
 import { useState } from 'react'
 import { prefillNote } from './api'
-import { fillBlanks, initialValues, kindValues, labelOf, toPayload, unwrap } from './schema'
+import { fillBlanks, initialValues, isOptional, kindValues, labelOf, toPayload, unwrap } from './schema'
 
 const NUMERIC = ['number', 'integer']
 
-// `unstructured` is the "no kind" choice: the select shows it as the empty
-// option instead of a kind an operator has to read and understand.
-const NO_KIND = 'unstructured'
-const NO_KIND_LABEL = 'No kind'
+// A kind is required, so the select starts empty and Save stays disabled until
+// the operator answers it.
+const NO_CHOICE = 'Choose…'
 
 // One control per schema field. Nested records become fieldsets, so adding a
 // field on the backend shows up here without touching this file.
 function Fields({ node, root, value, onChange, depth = 0 }) {
-  const kinds = kindValues(root)
+  const kinds = kindValues(unwrap(node, root))
 
   return Object.entries(unwrap(node, root).properties ?? {}).map(([key, field]) => {
-    // Nested `kind` is implied by the branch; top-level `kind` is the selector.
-    if (depth > 0 && key === 'kind') return null
     // The note has its own control above the schema fields.
     if (depth === 0 && key === 'note') return null
 
     const resolved = unwrap(field, root)
     // Fields the server owns, like the creation time, are never edited here.
     if (field.readOnly || resolved.readOnly) return null
-    // Only the branch matching the chosen kind is shown.
-    if (depth === 0 && kinds.includes(key) && value.kind !== key) return null
+    // Only the alternative matching the record's chosen kind is shown.
+    if (kinds.includes(key) && value.kind !== key) return null
 
     const id = `${depth}-${key}`
     const label = labelOf(key, field, resolved)
@@ -33,7 +30,8 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
     if (resolved.properties) {
       return (
         <fieldset key={key}>
-          <legend>{label}</legend>
+          {/* The property, not the model, carries the readable name. */}
+          <legend>{labelOf(key, field)}</legend>
           <Fields
             node={field}
             root={root}
@@ -46,29 +44,22 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
     }
 
     if (resolved.enum) {
-      // "No kind" is a real value, but it reads as an empty choice, so it leads
-      // the list with an empty option value.
-      const choices = resolved.enum.map((option) =>
-        option === NO_KIND
-          ? { value: '', label: NO_KIND_LABEL }
-          : { value: option, label: labelOf(option) },
-      )
-      const blank = choices.findIndex((choice) => choice.value === '')
-      if (blank > 0) choices.unshift(...choices.splice(blank, 1))
-
-      const chosen = value[key] === NO_KIND ? '' : (value[key] ?? '')
+      // Editing a row saved before the current enum leaves nothing selected.
+      const chosen = resolved.enum.includes(value[key]) ? value[key] : ''
+      // An optional enum can be cleared back to no choice; a required one
+      // starts on the placeholder until answered.
+      const optional = isOptional(field, root)
 
       return (
         <label key={key} className="field" htmlFor={id}>
           <span>{label}</span>
-          <select
-            id={id}
-            value={chosen}
-            onChange={(e) => set(e.target.value === '' ? NO_KIND : e.target.value)}
-          >
-            {choices.map((choice) => (
-              <option key={choice.value || NO_KIND} value={choice.value}>
-                {choice.label}
+          <select id={id} value={chosen} onChange={(e) => set(e.target.value)} required={!optional}>
+            <option value="" disabled={!optional}>
+              {optional ? 'None' : NO_CHOICE}
+            </option>
+            {resolved.enum.map((option) => (
+              <option key={option} value={option}>
+                {labelOf(option)}
               </option>
             ))}
           </select>
@@ -110,8 +101,9 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
 }
 
 export default function SchemaForm({ schema, entry, saving, error, onSubmit, onCancel }) {
+  const kinds = kindValues(schema)
   const [values, setValues] = useState(() =>
-    initialValues(schema, schema, 0, entry?.data ?? {}),
+    initialValues(schema, schema, entry?.data ?? {}),
   )
   const [suggesting, setSuggesting] = useState(false)
   const [suggestion, setSuggestion] = useState(null)
@@ -119,7 +111,10 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
   function suggest() {
     setSuggesting(true)
     setSuggestion(null)
-    prefillNote(values.note ?? '', values.kind === NO_KIND ? null : values.kind || null)
+    // With no kind chosen yet the assistant may propose one as well; the same
+    // goes for the record inside it.
+    const chosenRecord = values.kind ? values[values.kind]?.kind || null : null
+    prefillNote(values.note ?? '', values.kind || null, chosenRecord)
       .then(({ data }) => {
         const keys = Object.keys(data ?? {})
         if (keys.length === 0) {
@@ -127,20 +122,29 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
           return
         }
 
-        // "No kind" is the absence of a choice, so the assistant may make one.
-        const kind = values.kind === NO_KIND ? '' : values.kind
         // A branch the chosen kind hides would fill values nobody can see.
         const branch = keys.find((key) => data[key] && typeof data[key] === 'object')
-        if (branch && kind && kind !== branch) {
-          setSuggestion(`That reads like ${labelOf(branch)}. Change Kind to fill it in.`)
+        if (branch && values.kind && values.kind !== branch) {
+          setSuggestion(`That reads like ${labelOf(branch)}. Change the kind to fill it in.`)
+          return
+        }
+
+        // The same applies one level down, to the record inside the kind.
+        const proposed = branch ? data[branch] : null
+        const nested = proposed?.kind
+        const chosen = branch ? values[branch]?.kind : ''
+        if (nested && chosen && nested !== chosen) {
+          setSuggestion(`That reads like ${labelOf(nested)}. Change the kind to fill it in.`)
           return
         }
 
         setValues((current) => {
-          // Re-read the kind: it may have changed while the assistant was reading.
-          const currentKind = current.kind === NO_KIND ? '' : current.kind
-          if (branch && currentKind && currentKind !== branch) return current
-          return fillBlanks({ ...current, kind: currentKind }, data)
+          // Re-read the kinds: they may have changed while the assistant was reading.
+          if (branch && current.kind && current.kind !== branch) return current
+          if (nested && branch && current[branch]?.kind && current[branch].kind !== nested) {
+            return current
+          }
+          return fillBlanks(current, data)
         })
         setSuggestion('Filled in the blanks. Check before saving.')
       })
@@ -185,7 +189,7 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
       {error && <p role="alert">{error}</p>}
 
       <div className="actions">
-        <button type="submit" disabled={saving}>
+        <button type="submit" disabled={saving || !kinds.includes(values.kind)}>
           {saving ? 'Saving…' : 'Save entry'}
         </button>
         <button type="button" className="ghost" onClick={onCancel} disabled={saving}>

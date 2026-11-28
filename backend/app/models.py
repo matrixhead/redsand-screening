@@ -11,12 +11,14 @@ Nesting, one level at a time:
 
     EntryData
       note: str
-      kind: "field_update" | "customer_ticket" | "unstructured"
+      kind: "field_update" | "customer_ticket"
       created_at: str
       field_update: FieldUpdate
+        kind: "delivery_completed" | "unsuccessful_delivery"
         delivery_completed: DeliveryCompleted
         unsuccessful_delivery: UnsuccessfulDelivery
       customer_ticket: CustomerTicket
+        kind: "delivery_delayed" | "reschedule_request"
         subject: str
         delivery_delayed: DeliveryDelayed
         reschedule_request: RescheduleRequest
@@ -25,14 +27,18 @@ Two kinds, because the office hears from two sides: a driver reporting on a
 job, or a customer contacting the office. What was reported -- delivered,
 failed, late, moved -- is a record inside that kind, never a kind of its own.
 
-A kind that owns no fields needs no branch: `unstructured` is just a note.
-Branch fields exist only to hold data, never to mirror the `kind` value.
+Every entry has a kind: the operator picks one before the form shows fields.
+Inside a kind, the records are alternatives, so a second `kind` picks which one
+the form shows; leave it empty to show none. The note is carried by both, so no
+kind means no record to read it back into. Branch fields exist only to hold
+data, never to mirror a `kind` value.
 
-Growing this: add a model, add an optional field to the kind that owns it. A
-new kind also needs `"name"` in `Kind` and one optional field on `EntryData`
-named after it. Every field is optional because operators save partial forms
-and the prefill assistant is allowed to leave gaps; unknown keys are rejected
-so typos surface instead of being stored.
+Growing this: add a model, add an optional field to the kind that owns it, and
+name it in that kind's variant literal. A new top-level kind also needs `"name"`
+in `Kind` and one optional field on `EntryData` named after it. Every field is
+optional because operators save partial forms and the prefill assistant is
+allowed to leave gaps; unknown keys are rejected so typos surface instead of
+being stored.
 """
 
 from typing import Any, Literal
@@ -41,7 +47,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # --- Types ------------------------------------------------------------------
 
-Kind = Literal["field_update", "customer_ticket", "unstructured"]
+Kind = Literal["field_update", "customer_ticket"]
+
+# The records inside a kind. They are alternatives: picking one hides the rest.
+ReportKind = Literal["delivery_completed", "unsuccessful_delivery"]
+TicketKind = Literal["delivery_delayed", "reschedule_request"]
 
 
 # --- Bases ------------------------------------------------------------------
@@ -54,13 +64,6 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
 
-class _Record(_Strict):
-    """A record says what type it is, wherever it appears."""
-
-    kind: Kind | None = None
-    """Which kind of record this is. Leave empty when the note does not say."""
-
-
 # --- Entry data -------------------------------------------------------------
 # Declared bottom-up: each model only refers to ones defined above it.
 
@@ -69,7 +72,7 @@ class DeliveryCompleted(_Strict):
     """A delivery that went through."""
 
     delivery_id: str | None = None
-    """The delivery's identifier exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note. Never invent one."""
 
     left_with: str | None = None
     """Who took the delivery, in the note's own words. Just that, not the whole note."""
@@ -79,14 +82,17 @@ class UnsuccessfulDelivery(_Strict):
     """A delivery that could not be completed."""
 
     delivery_id: str | None = None
-    """The delivery's identifier exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note. Never invent one."""
 
     reason: str | None = None
     """Why the delivery failed, in the driver's own words. Just the cause, not the whole note."""
 
 
-class FieldUpdate(_Record):
+class FieldUpdate(_Strict):
     """Use when a driver reports on a job that is out for delivery."""
+
+    kind: ReportKind | None = None
+    """Which report this is. Leave empty until the note makes it clear."""
 
     # The common report leads: offered several records, the assistant fills the
     # first, and most driver notes say the delivery went through.
@@ -101,7 +107,7 @@ class DeliveryDelayed(_Strict):
     """A delivery the customer says is late or missing."""
 
     delivery_id: str | None = None
-    """The delivery's identifier exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note. Never invent one."""
 
     promised_time: str | None = None
     """When the customer says the delivery was due, in their own words."""
@@ -111,7 +117,7 @@ class RescheduleRequest(_Strict):
     """A delivery the customer wants at another time or place."""
 
     delivery_id: str | None = None
-    """The delivery's identifier exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note. Never invent one."""
 
     new_date: str | None = None
     """The day or time the customer wants instead, in their own words."""
@@ -120,8 +126,11 @@ class RescheduleRequest(_Strict):
     """The address the customer wants it sent to instead, in their own words."""
 
 
-class CustomerTicket(_Record):
+class CustomerTicket(_Strict):
     """Use when a customer contacts the office."""
+
+    kind: TicketKind | None = None
+    """Which report this is. Leave empty for any other enquiry."""
 
     subject: str | None = None
     """What the customer is asking about, in their own words. Not a summary."""
@@ -133,9 +142,12 @@ class CustomerTicket(_Record):
     """Use when the customer asks for a delivery to move to another time or place."""
 
 
-class EntryData(_Record):
-    """The record saved with an entry. A kind with no fields of its own
-    (`"unstructured"`) adds nothing here; the note carries the whole record."""
+class EntryData(_Strict):
+    """The record saved with an entry: a kind, the operator's note, and the
+    fields that kind owns."""
+
+    kind: Kind
+    """Which kind of record this is: a driver report or a customer ticket."""
 
     note: str | None = None
     """The dispatcher's own note. Never filled by the assistant."""
@@ -157,7 +169,7 @@ class EntryData(_Record):
 class EntryCreate(_Strict):
     """POST body. The record carries its own note, so there is nothing beside it."""
 
-    data: EntryData = Field(default_factory=EntryData)
+    data: EntryData
 
 
 class EntryUpdate(_Strict):
@@ -167,10 +179,11 @@ class EntryUpdate(_Strict):
 
 
 class PrefillNote(_Strict):
-    """POST /api/prefill body. A note, and the kind already chosen, if any."""
+    """POST /api/prefill body. A note, plus the kind and record already chosen."""
 
     note: str
     kind: Kind | None = None
+    record: str | None = None
 
 
 # --- Response models --------------------------------------------------------

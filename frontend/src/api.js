@@ -17,12 +17,12 @@ export const getEntry = (id) => request(`/api/entries/${id}`)
 export const getEntryDataSchema = () => request('/api/schema/entry-data')
 
 // A proposal, not a write. Returns `{data: {}}` when the assistant is unavailable.
-// `kind` is the choice already on the form, so the assistant need not guess it.
-export const prefillNote = (note, kind) =>
+// `kind` and `record` are the choices already on the form, so it need not guess.
+export const prefillNote = (note, kind, record) =>
   request('/api/prefill', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ note, kind }),
+    body: JSON.stringify({ note, kind, record }),
   })
 
 export const createEntry = (entry) =>
