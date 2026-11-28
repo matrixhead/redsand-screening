@@ -149,7 +149,7 @@ def _records(
     """The records inside `node`, each with the line that says when it applies.
 
     A record is any property that is itself an object; plain fields such as a
-    subject are not. This keeps the walk free of domain names.
+    kind are not. This keeps the walk free of domain names.
     """
     root = root or _SCHEMA
     found: dict[str, str] = {}

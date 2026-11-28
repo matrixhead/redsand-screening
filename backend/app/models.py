@@ -19,7 +19,6 @@ Nesting, one level at a time:
         unsuccessful_delivery: UnsuccessfulDelivery
       customer_ticket: CustomerTicket
         kind: "delivery_delayed" | "reschedule_request"
-        subject: str
         delivery_delayed: DeliveryDelayed
         reschedule_request: RescheduleRequest
 
@@ -131,9 +130,6 @@ class CustomerTicket(_Strict):
 
     kind: TicketKind | None = None
     """Which report this is. Leave empty for any other enquiry."""
-
-    subject: str | None = None
-    """What the customer is asking about, in their own words. Not a summary."""
 
     delivery_delayed: DeliveryDelayed | None = None
     # No field docstring: the record's own heading above says when it applies,
