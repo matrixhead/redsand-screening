@@ -113,16 +113,13 @@ class DeliveryDelayed(_Strict):
 
 
 class RescheduleRequest(_Strict):
-    """A delivery the customer wants at another time or place."""
+    """A delivery the customer wants at another time."""
 
     delivery_id: str | None = None
     """The delivery number exactly as written in the note. Never invent one."""
 
     new_date: str | None = None
     """The day or time the customer wants instead, in their own words."""
-
-    new_address: str | None = None
-    """The address the customer wants it sent to instead, in their own words."""
 
 
 class CustomerTicket(_Strict):
@@ -137,7 +134,7 @@ class CustomerTicket(_Strict):
     # "Use when..." lines, which the assistant stops telling apart.
 
     reschedule_request: RescheduleRequest | None = None
-    """Use when the customer asks for a delivery to move to another time or place."""
+    """Use when the customer asks for a delivery to move to another time."""
 
 
 class EntryData(_Strict):
