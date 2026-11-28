@@ -126,7 +126,9 @@ def _settle(data: dict[str, Any], note: str) -> dict[str, Any]:
     """Drop anything the note does not support, then let the data name the kind.
 
     A branch survives only if it still carries a value the note states, so an
-    empty or invented proposal is no proposal at all.
+    empty or invented proposal is no proposal at all. If several survive, the
+    first is the one the model meant: it fills what it is offered first, and
+    the form can only show one branch anyway.
     """
     data.pop("note", None)
     for name in BRANCHES:
@@ -137,7 +139,9 @@ def _settle(data: dict[str, Any], note: str) -> dict[str, Any]:
             data.pop(name, None)
 
     filled = [name for name in BRANCHES if data.get(name)]
-    if len(filled) == 1:
+    for name in filled[1:]:
+        data.pop(name)
+    if filled:
         data["kind"] = filled[0]
     return data
 

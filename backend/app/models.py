@@ -10,7 +10,8 @@ Nesting, one level at a time:
 
     EntryData
       note: str
-      kind: "field_update" | "customer_ticket" | "unstructured"
+      kind: "field_update" | "delivery_completed" | "customer_ticket" | "unstructured"
+      delivery_completed: DeliveryCompleted
       field_update: FieldUpdate
         unsuccessful_delivery: UnsuccessfulDelivery
       customer_ticket: CustomerTicket
@@ -30,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # --- Types ------------------------------------------------------------------
 
-Kind = Literal["field_update", "customer_ticket", "unstructured"]
+Kind = Literal["field_update", "delivery_completed", "customer_ticket", "unstructured"]
 
 
 # --- Bases ------------------------------------------------------------------
@@ -71,6 +72,16 @@ class FieldUpdate(_Record):
     """Use when the driver says a delivery could not be completed."""
 
 
+class DeliveryCompleted(_Record):
+    """Use when a driver says a delivery went through."""
+
+    delivery_id: str | None = None
+    """The delivery's identifier exactly as written in the note. Never invent one."""
+
+    left_with: str | None = None
+    """Who took the delivery, in the note's own words. Just that, not the whole note."""
+
+
 class CustomerTicket(_Record):
     """Use when a customer raises an enquiry or a complaint."""
 
@@ -85,6 +96,9 @@ class EntryData(_Record):
     note: str | None = None
     """The dispatcher's own note. Never filled by the assistant."""
 
+    # Branch order is also the assistant's preference: offered several, it fills
+    # the first. Keep the common report first.
+    delivery_completed: DeliveryCompleted | None = None
     field_update: FieldUpdate | None = None
     customer_ticket: CustomerTicket | None = None
 
