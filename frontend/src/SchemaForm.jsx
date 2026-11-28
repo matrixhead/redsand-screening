@@ -111,8 +111,7 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
   function suggest() {
     setSuggesting(true)
     setSuggestion(null)
-    // With no kind chosen yet the assistant may propose one as well; the same
-    // goes for the record inside it.
+    // The assistant may still propose a different branch than the chosen kind.
     const chosenRecord = values.kind ? values[values.kind]?.kind || null : null
     prefillNote(values.note ?? '', values.kind || null, chosenRecord)
       .then(({ data }) => {
@@ -178,7 +177,7 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
           type="button"
           className="ghost"
           onClick={suggest}
-          disabled={suggesting || !values.note?.trim()}
+          disabled={suggesting || !values.note?.trim() || !kinds.includes(values.kind)}
         >
           {suggesting ? 'Reading…' : 'Suggest fields'}
         </button>
