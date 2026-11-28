@@ -11,7 +11,26 @@ CREATE TABLE IF NOT EXISTS entries (
     id   INTEGER PRIMARY KEY AUTOINCREMENT,
     data TEXT NOT NULL DEFAULT '{}'
 );
+
+-- The deliveries the office already knows about, for looking up by number.
+-- The id is the delivery number as the notes write it, not a row number.
+CREATE TABLE IF NOT EXISTS deliveries (
+    id             TEXT PRIMARY KEY,
+    address        TEXT NOT NULL,
+    scheduled_date TEXT NOT NULL
+);
 """
+
+# A demo list, written once into an empty table so the workbench has something
+# to look up on first run. Operators never edit it here.
+SEED_DELIVERIES = (
+    ("3310", "41 Beech Avenue, York", "2026-11-30"),
+    ("4412", "14 Mill Road, Leeds", "2026-11-28"),
+    ("4413", "8 Chapel Street, Leeds", "2026-11-28"),
+    ("5521", "27 Harbour Way, Hull", "2026-11-29"),
+    ("6677", "3 Station Approach, Hull", "2026-11-29"),
+    ("7788", "12 Queen Street, York", "2026-11-30"),
+)
 
 
 def connect() -> sqlite3.Connection:
@@ -36,6 +55,11 @@ def init_db() -> None:
         if _has_note_column(conn):
             _fold_note_into_data(conn)
         conn.executescript(SCHEMA)
+        if conn.execute("SELECT 1 FROM deliveries LIMIT 1").fetchone() is None:
+            conn.executemany(
+                "INSERT INTO deliveries (id, address, scheduled_date) VALUES (?, ?, ?)",
+                SEED_DELIVERIES,
+            )
 
 
 def _has_note_column(conn: sqlite3.Connection) -> bool:

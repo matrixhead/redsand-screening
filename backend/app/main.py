@@ -6,7 +6,14 @@ from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, store
-from .models import Entry, EntryCreate, EntryData, EntryUpdate, PrefillNote
+from .models import (
+    Delivery,
+    Entry,
+    EntryCreate,
+    EntryData,
+    EntryUpdate,
+    PrefillNote,
+)
 from .prefill import prefill, warmup
 
 
@@ -48,6 +55,12 @@ def prefill_note(payload: PrefillNote) -> dict[str, Any]:
 @app.get("/api/entries", response_model=list[Entry])
 def list_entries(limit: int = Query(100, ge=1, le=500)) -> list[Entry]:
     return [Entry(**row) for row in store.list_entries(limit)]
+
+
+@app.get("/api/deliveries", response_model=list[Delivery])
+def list_deliveries() -> list[Delivery]:
+    """The reference list the office already holds. Read-only for now."""
+    return [Delivery(**row) for row in store.list_deliveries()]
 
 
 @app.get("/api/entries/{entry_id}", response_model=Entry)

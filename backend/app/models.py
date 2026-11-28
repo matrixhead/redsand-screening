@@ -190,3 +190,12 @@ class Entry(BaseModel):
 
     id: int
     data: dict[str, Any] = Field(default_factory=dict)
+
+
+class Delivery(BaseModel):
+    """Read model for the reference list: a delivery the office already knows
+    about, looked up by the number a note mentions."""
+
+    id: str
+    address: str
+    scheduled_date: str

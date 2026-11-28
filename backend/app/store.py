@@ -26,6 +26,16 @@ def list_entries(limit: int = 100) -> list[dict[str, Any]]:
     return [_row_to_entry(row) for row in rows]
 
 
+def list_deliveries() -> list[dict[str, Any]]:
+    """The reference list, soonest first; the delivery number breaks ties."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT id, address, scheduled_date FROM deliveries"
+            " ORDER BY scheduled_date, id"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_entry(entry_id: int) -> dict[str, Any] | None:
     with connection() as conn:
         row = conn.execute(
