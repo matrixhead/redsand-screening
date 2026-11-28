@@ -10,6 +10,7 @@ import {
 import { navigate } from '../router'
 import { SEED_KEY } from './EntriesPage'
 import SchemaForm from '../SchemaForm'
+import Shell from '../Shell'
 
 // A raw feed item waits here until the operator saves or leaves the form.
 function readSeed(entryId) {
@@ -96,12 +97,16 @@ export default function EntryFormPage({ entryId }) {
   const readOnly = Boolean(entry && !entry.draft)
 
   return (
-    <main>
-      <header className="bar">
-        <h1>{entryId ? (readOnly ? 'Saved entry' : 'Edit entry') : 'New entry'}</h1>
+    <Shell
+      narrow
+      actions={
         <a className="button ghost" href="#/">
           Back
         </a>
+      }
+    >
+      <header className="page-head">
+        <h1>{entryId ? (readOnly ? 'Saved entry' : 'Edit entry') : 'New entry'}</h1>
       </header>
 
       {schema && (
@@ -140,6 +145,6 @@ export default function EntryFormPage({ entryId }) {
           )}
         </p>
       )}
-    </main>
+    </Shell>
   )
 }

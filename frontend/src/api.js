@@ -19,6 +19,10 @@ export const listFieldReports = (limit = 100) =>
 export const listCustomerEnquiries = (limit = 100) =>
   request(`/api/customer-enquiries?limit=${limit}`)
 
+export const listRoutes = () => request('/api/routes')
+
+export const listRouteStatus = () => request('/api/route-status')
+
 export const deleteFieldReport = (id) =>
   request(`/api/field-reports/${id}`, { method: 'DELETE' })
 

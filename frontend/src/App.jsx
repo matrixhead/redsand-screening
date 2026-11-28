@@ -1,5 +1,6 @@
 import EntriesPage from './pages/EntriesPage'
 import EntryFormPage from './pages/EntryFormPage'
+import RoutesPage from './pages/RoutesPage'
 import { useRoute } from './router'
 
 function App() {
@@ -11,6 +12,7 @@ function App() {
     return <EntryFormPage key={edit[1]} entryId={Number(edit[1])} />
   }
   if (route === '/new') return <EntryFormPage />
+  if (route === '/routes') return <RoutesPage />
 
   return <EntriesPage />
 }

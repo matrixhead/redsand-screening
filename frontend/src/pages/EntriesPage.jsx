@@ -6,6 +6,7 @@ import {
   listEntries,
   listFieldReports,
 } from '../api'
+import Shell from '../Shell'
 import { navigate } from '../router'
 import { kindValues, labelOf } from '../schema'
 
@@ -101,135 +102,137 @@ export default function EntriesPage() {
   }
 
   return (
-    <main className="home">
-      <header className="bar">
-        <h1>SwiftRoute Intake</h1>
-        <div className="actions">
-          <a className="button" href="#/new">
-            New entry
-          </a>
-        </div>
-      </header>
-
-      <section className="home-main">
-        {kinds.length > 0 && (
-          <form className="panel quick" onSubmit={addQuickEntry}>
-            <label className="field" htmlFor="quick-note">
-              <span>Quick note</span>
-              <textarea
-                id="quick-note"
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-            <label className="field" htmlFor="quick-kind">
-              <span>{kindLabel}</span>
-              <select
-                id="quick-kind"
-                value={quickKind}
-                onChange={(e) => setQuickKind(e.target.value)}
-                required
-              >
-                <option value="" disabled>
-                  Choose…
-                </option>
-                {kinds.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {labelOf(kind)}
+    <Shell
+      fill
+      actions={
+        <a className="button" href="#/new">
+          New entry
+        </a>
+      }
+    >
+      <div className="home">
+        <section className="home-main">
+          {kinds.length > 0 && (
+            <form className="panel quick" onSubmit={addQuickEntry}>
+              <label className="field" htmlFor="quick-note">
+                <span>Quick note</span>
+                <textarea
+                  id="quick-note"
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+              <label className="field" htmlFor="quick-kind">
+                <span>{kindLabel}</span>
+                <select
+                  id="quick-kind"
+                  value={quickKind}
+                  onChange={(e) => setQuickKind(e.target.value)}
+                  required
+                >
+                  <option value="" disabled>
+                    Choose…
                   </option>
+                  {kinds.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {labelOf(kind)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="actions">
+                <button type="submit" disabled={saving || !note.trim() || !quickKind}>
+                  {saving ? 'Adding…' : 'Add'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {saveError && <p role="alert">{saveError}</p>}
+
+          <section className="panel list-panel" aria-label="Entries">
+            {loading && <p>Loading…</p>}
+            {error && <p role="alert">{error}</p>}
+
+            {!loading && !error && entries.length === 0 && <p>No entries yet.</p>}
+
+            {entries.length > 0 && (
+              <ul className="entries">
+                {entries.map((entry) => (
+                  <li key={entry.id}>
+                    <a href={`#/entries/${entry.id}`}>
+                      <small>
+                        {[entry.data?.kind && labelOf(entry.data.kind), entry.draft && 'Draft']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                      <span>{entry.data?.note || <em>No note</em>}</span>
+                    </a>
+                  </li>
                 ))}
-              </select>
-            </label>
-            <div className="actions">
-              <button type="submit" disabled={saving || !note.trim() || !quickKind}>
-                {saving ? 'Adding…' : 'Add'}
-              </button>
-            </div>
-          </form>
-        )}
+              </ul>
+            )}
+          </section>
+        </section>
 
-        {saveError && <p role="alert">{saveError}</p>}
+        <aside className="home-side" aria-label="Incoming reports">
+          <Feed title="Field reports" loading={feedsLoading} error={feedsError}>
+            {reports.length === 0 ? (
+              <p>No reports yet.</p>
+            ) : (
+              <ul className="feed">
+                {reports.map((report) => (
+                  <li key={report.id}>
+                    <small>Driver {report.driver_id}</small>
+                    <span>{report.msg}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openInForm(
+                          'field_update',
+                          report.msg,
+                          'report',
+                          report.id,
+                          report.driver_id,
+                        )
+                      }
+                    >
+                      Make entry
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Feed>
 
-        {loading && <p>Loading…</p>}
-        {error && <p role="alert">{error}</p>}
-
-        {!loading && !error && entries.length === 0 && <p>No entries yet.</p>}
-
-        {entries.length > 0 && (
-          <ul className="entries">
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                <a href={`#/entries/${entry.id}`}>
-                  <small>
-                    {[entry.data?.kind && labelOf(entry.data.kind), entry.draft && 'Draft']
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                  <span>{entry.data?.note || <em>No note</em>}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <aside className="home-side" aria-label="Incoming reports">
-        <Feed title="Field reports" loading={feedsLoading} error={feedsError}>
-          {reports.length === 0 ? (
-            <p>No reports yet.</p>
-          ) : (
-            <ul className="feed">
-              {reports.map((report) => (
-                <li key={report.id}>
-                  <small>Driver {report.driver_id}</small>
-                  <span>{report.msg}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openInForm(
-                        'field_update',
-                        report.msg,
-                        'report',
-                        report.id,
-                        report.driver_id,
-                      )
-                    }
-                  >
-                    Make entry
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Feed>
-
-        <Feed
-          title="Customer enquiries"
-          loading={feedsLoading}
-          error={feedsError}
-        >
-          {enquiries.length === 0 ? (
-            <p>No enquiries yet.</p>
-          ) : (
-            <ul className="feed">
-              {enquiries.map((enquiry) => (
-                <li key={enquiry.pk}>
-                  <span>{enquiry.msg}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openInForm('customer_ticket', enquiry.msg, 'enquiry', enquiry.pk)
-                    }
-                  >
-                    Make entry
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Feed>
-      </aside>
-    </main>
+          <Feed
+            title="Customer enquiries"
+            loading={feedsLoading}
+            error={feedsError}
+          >
+            {enquiries.length === 0 ? (
+              <p>No enquiries yet.</p>
+            ) : (
+              <ul className="feed">
+                {enquiries.map((enquiry) => (
+                  <li key={enquiry.pk}>
+                    <span>{enquiry.msg}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openInForm('customer_ticket', enquiry.msg, 'enquiry', enquiry.pk)
+                      }
+                    >
+                      Make entry
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Feed>
+        </aside>
+      </div>
+    </Shell>
   )
 }
