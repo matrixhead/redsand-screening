@@ -37,13 +37,17 @@ Kind = Literal["field_update", "customer_ticket", "unstructured"]
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # `use_attribute_docstrings` turns each field's docstring into its schema
+    # description. The prefill assistant reads those descriptions, so this is
+    # where the wording that tells the model what a field means belongs.
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
 
 class _Record(_Strict):
     """A record says what type it is, wherever it appears."""
 
-    kind: Kind | None = Field(default=None, description="Type of record")
+    kind: Kind | None = None
+    """Which kind of record this is. Leave empty when the note does not say."""
 
 
 # --- Entry data -------------------------------------------------------------
@@ -54,17 +58,24 @@ class UnsuccessfulDelivery(_Strict):
     """A delivery that could not be completed."""
 
     delivery_id: str | None = None
+    """The delivery's identifier exactly as written in the note. Never invent one."""
+
     reason: str | None = None
+    """Why the delivery failed, in the driver's own words. Just the cause, not the whole note."""
 
 
 class FieldUpdate(_Record):
-    """A driver reporting progress on a job."""
+    """Use when a driver reports progress on a job, including a failed delivery."""
 
     unsuccessful_delivery: UnsuccessfulDelivery | None = None
+    """Use when the driver says a delivery could not be completed."""
 
 
 class CustomerTicket(_Record):
-    """An enquiry raised by a customer."""
+    """Use when a customer raises an enquiry or a complaint."""
+
+    subject: str | None = None
+    """What the customer is asking about, in their own words. Not a summary."""
 
 
 class EntryData(_Record):
@@ -72,6 +83,8 @@ class EntryData(_Record):
     (`"unstructured"`) adds nothing here; the note carries the whole record."""
 
     note: str | None = None
+    """The dispatcher's own note. Never filled by the assistant."""
+
     field_update: FieldUpdate | None = None
     customer_ticket: CustomerTicket | None = None
 

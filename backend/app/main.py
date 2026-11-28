@@ -1,16 +1,20 @@
 from contextlib import asynccontextmanager
+import threading
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, store
 from .models import Entry, EntryCreate, EntryData, EntryUpdate, PrefillNote
-from .prefill import prefill
+from .prefill import prefill, warmup
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init_db()
+    # Compile the schema into a grammar now, not on the operator's first click.
+    threading.Thread(target=warmup, daemon=True).start()
     yield
 
 
@@ -30,13 +34,13 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/schema/entry-data")
-def entry_data_schema() -> dict:
+def entry_data_schema() -> dict[str, Any]:
     """JSON Schema for the `data` field, generated from EntryData."""
     return EntryData.model_json_schema()
 
 
 @app.post("/api/prefill")
-def prefill_note(payload: PrefillNote) -> dict:
+def prefill_note(payload: PrefillNote) -> dict[str, Any]:
     """Propose `data` values for a note. A proposal only: nothing is saved."""
     return {"data": prefill(payload.note)}
 
