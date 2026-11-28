@@ -11,20 +11,28 @@ Nesting, one level at a time:
 
     EntryData
       note: str
-      kind: "field_update" | "delivery_completed" | "customer_ticket" | "unstructured"
+      kind: "field_update" | "customer_ticket" | "unstructured"
       created_at: str
-      delivery_completed: DeliveryCompleted
       field_update: FieldUpdate
+        delivery_completed: DeliveryCompleted
         unsuccessful_delivery: UnsuccessfulDelivery
       customer_ticket: CustomerTicket
+        subject: str
+        delivery_delayed: DeliveryDelayed
+        reschedule_request: RescheduleRequest
+
+Two kinds, because the office hears from two sides: a driver reporting on a
+job, or a customer contacting the office. What was reported -- delivered,
+failed, late, moved -- is a record inside that kind, never a kind of its own.
 
 A kind that owns no fields needs no branch: `unstructured` is just a note.
 Branch fields exist only to hold data, never to mirror the `kind` value.
 
-Growing this: add a model, add `"name"` to `Kind`, then one optional field on
-`EntryData` named after it. Every field is optional because operators save
-partial forms and the prefill assistant is allowed to leave gaps; unknown keys
-are rejected so typos surface instead of being stored.
+Growing this: add a model, add an optional field to the kind that owns it. A
+new kind also needs `"name"` in `Kind` and one optional field on `EntryData`
+named after it. Every field is optional because operators save partial forms
+and the prefill assistant is allowed to leave gaps; unknown keys are rejected
+so typos surface instead of being stored.
 """
 
 from typing import Any, Literal
@@ -33,7 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # --- Types ------------------------------------------------------------------
 
-Kind = Literal["field_update", "delivery_completed", "customer_ticket", "unstructured"]
+Kind = Literal["field_update", "customer_ticket", "unstructured"]
 
 
 # --- Bases ------------------------------------------------------------------
@@ -57,6 +65,16 @@ class _Record(_Strict):
 # Declared bottom-up: each model only refers to ones defined above it.
 
 
+class DeliveryCompleted(_Strict):
+    """A delivery that went through."""
+
+    delivery_id: str | None = None
+    """The delivery's identifier exactly as written in the note. Never invent one."""
+
+    left_with: str | None = None
+    """Who took the delivery, in the note's own words. Just that, not the whole note."""
+
+
 class UnsuccessfulDelivery(_Strict):
     """A delivery that could not be completed."""
 
@@ -68,27 +86,51 @@ class UnsuccessfulDelivery(_Strict):
 
 
 class FieldUpdate(_Record):
-    """Use when a driver reports progress on a job, including a failed delivery."""
+    """Use when a driver reports on a job that is out for delivery."""
+
+    # The common report leads: offered several records, the assistant fills the
+    # first, and most driver notes say the delivery went through.
+    delivery_completed: DeliveryCompleted | None = None
+    """Use when the driver says a delivery went through."""
 
     unsuccessful_delivery: UnsuccessfulDelivery | None = None
     """Use when the driver says a delivery could not be completed."""
 
 
-class DeliveryCompleted(_Record):
-    """Use when a driver says a delivery went through."""
+class DeliveryDelayed(_Strict):
+    """A delivery the customer says is late or missing."""
 
     delivery_id: str | None = None
     """The delivery's identifier exactly as written in the note. Never invent one."""
 
-    left_with: str | None = None
-    """Who took the delivery, in the note's own words. Just that, not the whole note."""
+    promised_time: str | None = None
+    """When the customer says the delivery was due, in their own words."""
+
+
+class RescheduleRequest(_Strict):
+    """A delivery the customer wants at another time or place."""
+
+    delivery_id: str | None = None
+    """The delivery's identifier exactly as written in the note. Never invent one."""
+
+    new_date: str | None = None
+    """The day or time the customer wants instead, in their own words."""
+
+    new_address: str | None = None
+    """The address the customer wants it sent to instead, in their own words."""
 
 
 class CustomerTicket(_Record):
-    """Use when a customer raises an enquiry or a complaint."""
+    """Use when a customer contacts the office."""
 
     subject: str | None = None
     """What the customer is asking about, in their own words. Not a summary."""
+
+    delivery_delayed: DeliveryDelayed | None = None
+    """Use when the customer says a delivery is late or has not arrived when expected."""
+
+    reschedule_request: RescheduleRequest | None = None
+    """Use when the customer asks for a delivery to move to another time or place."""
 
 
 class EntryData(_Record):
@@ -104,8 +146,7 @@ class EntryData(_Record):
     """When the entry was first saved, ISO 8601 UTC. Set by the server, never edited."""
 
     # Branch order is also the assistant's preference: offered several, it fills
-    # the first. Keep the common report first.
-    delivery_completed: DeliveryCompleted | None = None
+    # the first. Driver reports are the bulk of intake, so they lead.
     field_update: FieldUpdate | None = None
     customer_ticket: CustomerTicket | None = None
 
@@ -126,9 +167,10 @@ class EntryUpdate(_Strict):
 
 
 class PrefillNote(_Strict):
-    """POST /api/prefill body. A note to read, nothing else."""
+    """POST /api/prefill body. A note, and the kind already chosen, if any."""
 
     note: str
+    kind: Kind | None = None
 
 
 # --- Response models --------------------------------------------------------

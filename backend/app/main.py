@@ -42,7 +42,7 @@ def entry_data_schema() -> dict[str, Any]:
 @app.post("/api/prefill")
 def prefill_note(payload: PrefillNote) -> dict[str, Any]:
     """Propose `data` values for a note. A proposal only: nothing is saved."""
-    return {"data": prefill(payload.note)}
+    return {"data": prefill(payload.note, payload.kind)}
 
 
 @app.get("/api/entries", response_model=list[Entry])

@@ -119,7 +119,7 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
   function suggest() {
     setSuggesting(true)
     setSuggestion(null)
-    prefillNote(values.note ?? '')
+    prefillNote(values.note ?? '', values.kind === NO_KIND ? null : values.kind || null)
       .then(({ data }) => {
         const keys = Object.keys(data ?? {})
         if (keys.length === 0) {

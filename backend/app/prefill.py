@@ -12,11 +12,22 @@ says what the field means; `_guide` renders those descriptions into the prompt,
 and the same schema rides along as `response_format` so the reply cannot take
 another shape.
 
+A note is read in two steps, because a small model does one thing better than
+several. First it answers a single question: which kind of record is this?
+Then it is shown only that kind's fields and asked to fill them. Offered every
+branch at once, it fills the first and ignores the rest -- the answer is right
+there in the list, so it stops reading. Two short calls beat one that has to
+choose and extract at the same time.
+
+When the form already carries a kind, that first question is skipped: the
+operator has answered it, and the assistant only fills fields. Left to guess,
+a model this small usually guesses wrong, so its answer is a fallback, not the
+normal path.
+
 Two things are deliberately not left to the model. It is never asked for
-`kind` — the branch that carries data names it, so a small model only has to
-extract, not classify. Nor is it told about fields the server owns, such as the
-creation time. And a value is only kept when the note itself says it, so a note
-that states nothing yields nothing.
+`note`, which is the operator's own text, nor told about fields the server owns,
+such as the creation time. And a value is only kept when the note itself says
+it, so a note that states nothing yields nothing.
 """
 
 import copy
@@ -30,19 +41,20 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from .models import EntryData
+from .models import EntryData, Kind
 
 URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8080")
 MODEL = os.environ.get("LLAMA_MODEL", "local")
-TIMEOUT = 6  # seconds; past this the operator is already faster alone
+TIMEOUT = 6  # seconds per call; past this the operator is already faster alone
 MAX_TOKENS = 160
+
 
 def _proposal_schema() -> dict[str, Any]:
     """The entry schema as the assistant sees it: no `kind`, `note`, or server fields.
 
-    `kind` is derived afterwards from the branch that carries data, the note is
-    the operator's own text, and read-only fields are set by the server, so none
-    of them belongs in the grammar.
+    `kind` is asked separately, the note is the operator's own text, and
+    read-only fields are set by the server, so none of them belongs in the
+    grammar.
     """
     schema = copy.deepcopy(EntryData.model_json_schema())
     properties = schema.get("properties", {})
@@ -87,22 +99,54 @@ def _guide(node: dict[str, Any], root: dict[str, Any], prefix: str = "") -> list
 _SCHEMA = _proposal_schema()
 BRANCHES = list(_SCHEMA.get("properties") or {})
 
-SYSTEM = (
+# The kind question names the branches and nothing else: one line each, so the
+# choice is about meaning, not about the fields that follow.
+_KINDS = "\n".join(
+    f"{name}: " + " ".join((_resolve(_SCHEMA["properties"][name], _SCHEMA).get("description") or "").split())
+    for name in BRANCHES
+)
+
+HEAD = (
     "Turn a note into a record.\n"
     "Use only these fields. Omit anything the note does not state. "
     "Never invent a value. Fill each field with only the part of the note "
-    "that belongs in it.\n\n" + "\n".join(_guide(_SCHEMA, _SCHEMA))
+    "that belongs in it.\n\n"
 )
+ASK = "Which kind of record is this note? Answer with one.\n\n" + _KINDS + "\n"
 
-_model = ChatOpenAI(
-    base_url=f"{URL}/v1",
-    api_key=SecretStr("local"),
-    model=MODEL,
-    temperature=0,
-    max_completion_tokens=MAX_TOKENS,
-    timeout=TIMEOUT,
-    max_retries=0,  # one attempt; a second is time the operator does not have
-).with_structured_output(_SCHEMA)
+
+def _kind_response() -> dict[str, Any]:
+    return {
+        "title": "Kind",
+        "type": "object",
+        "properties": {"kind": {"enum": BRANCHES}},
+        "required": ["kind"],
+        "additionalProperties": False,
+    }
+
+
+def _branch_response(name: str) -> dict[str, Any]:
+    """One branch, alone, so there is nothing else to fill by mistake."""
+    return {
+        "title": "Proposal",
+        "type": "object",
+        "properties": {name: _SCHEMA["properties"][name]},
+        "required": [name],
+        "$defs": _SCHEMA["$defs"],
+        "additionalProperties": False,
+    }
+
+
+def _chat(schema: dict[str, Any]):
+    return ChatOpenAI(
+        base_url=f"{URL}/v1",
+        api_key=SecretStr("local"),
+        model=MODEL,
+        temperature=0,
+        max_completion_tokens=MAX_TOKENS,
+        timeout=TIMEOUT,
+        max_retries=0,  # one attempt; a second is time the operator does not have
+    ).with_structured_output(schema)
 
 
 def _stated(value: Any, note: str) -> Any:
@@ -125,53 +169,69 @@ def _stated(value: Any, note: str) -> Any:
     return value
 
 
-def _settle(data: dict[str, Any], note: str) -> dict[str, Any]:
-    """Drop anything the note does not support, then let the data name the kind.
+def _settle(values: dict[str, Any], note: str) -> dict[str, Any] | None:
+    """Ground the record, then keep the one report it is really about.
 
-    A branch survives only if it still carries a value the note states, so an
-    empty or invented proposal is no proposal at all. If several survive, the
-    first is the one the model meant: it fills what it is offered first, and
-    the form can only show one branch anyway.
+    Inside a kind the records are alternatives -- a delivery either went
+    through or it did not -- so only the first one that the note supports is
+    kept. Kept values and plain fields stay as they are.
     """
-    data.pop("note", None)
-    for name in BRANCHES:
-        branch = _stated(data.get(name), note) if name in data else None
-        if branch:
-            data[name] = branch
-        else:
-            data.pop(name, None)
-
-    filled = [name for name in BRANCHES if data.get(name)]
-    for name in filled[1:]:
-        data.pop(name)
-    if filled:
-        data["kind"] = filled[0]
-    return data
+    grounded = _stated(values, note)
+    if not isinstance(grounded, dict):
+        return None
+    reports = [name for name, value in grounded.items() if isinstance(value, dict)]
+    for name in reports[1:]:
+        grounded.pop(name)
+    return grounded or None
 
 
-def prefill(note: str) -> dict[str, Any]:
-    """Proposed `data` values, or {} when the assistant cannot help."""
+def _ask_kind(note: str) -> str | None:
+    """Read the kind from the note, for when the form has no choice yet."""
+    try:
+        choice = _chat(_kind_response()).invoke([SystemMessage(ASK), HumanMessage(note)])
+    except Exception:
+        return None
+    chosen = choice.get("kind") if isinstance(choice, dict) else None
+    return chosen if chosen in BRANCHES else None
+
+
+def prefill(note: str, kind: Kind | None = None) -> dict[str, Any]:
+    """Proposed `data` values, or {} when the assistant cannot help.
+
+    `kind` is the choice already on the form. Passed in, it is trusted and the
+    assistant only fills fields; omitted, it has to read the note for a kind
+    too, which is the part a small model does worst.
+    """
     text = note.strip()
     if not text:
         return {}
 
+    name = kind if kind is not None else _ask_kind(text)
+    if name is None or name not in BRANCHES:
+        return {}
+
     try:
-        proposal = _model.invoke([SystemMessage(SYSTEM), HumanMessage(text)])
+        schema = _branch_response(name)
+        system = HEAD + "\n".join(_guide(schema, schema))
+        proposal = _chat(schema).invoke([SystemMessage(system), HumanMessage(text)])
     except Exception:
         return {}
 
     if not isinstance(proposal, dict):
         return {}
-    return _settle(proposal, text.lower())
+    values = _settle(proposal.get(name) or {}, text.lower())
+    if not values:
+        return {}
+    return {"kind": name, name: values}
 
 
 def warmup(pause: float = 1.5, tries: int = 20) -> None:
     """Pay the one-time cost before an operator clicks Suggest.
 
-    Compiling the schema into a grammar takes about six seconds on the first
-    request and nothing afterwards, so it is spent here, in the background,
-    while the operator is still typing. If the model never arrives the attempt
-    is dropped; the first click then pays the cost itself.
+    Compiling each schema into a grammar takes a moment on the first request
+    and nothing afterwards, so it is spent here, in the background, while the
+    operator is still typing. If the model never arrives the attempt is
+    dropped; the first click then pays the cost itself.
     """
     for _ in range(tries):
         try:
@@ -183,6 +243,10 @@ def warmup(pause: float = 1.5, tries: int = 20) -> None:
         return
 
     try:
-        _model.invoke([SystemMessage(SYSTEM), HumanMessage("warm up")])
+        _chat(_kind_response()).invoke([SystemMessage(ASK), HumanMessage("warm up")])
+        for name in BRANCHES:
+            schema = _branch_response(name)
+            system = HEAD + "\n".join(_guide(schema, schema))
+            _chat(schema).invoke([SystemMessage(system), HumanMessage("warm up")])
     except Exception:
         pass

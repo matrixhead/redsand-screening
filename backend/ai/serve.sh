@@ -8,5 +8,5 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 exec "$HERE/bin/llama-server" \
   -m "$HERE/models/SmolLM2-360M-Instruct-Q4_K_M.gguf" \
   --host 127.0.0.1 --port 8080 \
-  -c 512 -np 1 -b 128 -ub 128 \
+  -c "${CTX:-512}" -np 1 -b 128 -ub 128 \
   -t "${THREADS:-2}"
