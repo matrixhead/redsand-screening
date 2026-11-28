@@ -12,20 +12,23 @@ says what the field means; `_guide` renders those descriptions into the prompt,
 and the same schema rides along as `response_format` so the reply cannot take
 another shape.
 
-A note is read in two steps, because a small model does one thing better than
-several. First it answers a single question: which kind of record is this?
-Then it is shown only that kind's fields and asked to fill them. Offered every
-branch at once, it fills the first and ignores the rest -- the answer is right
-there in the list, so it stops reading. Two short calls beat one that has to
-choose and extract at the same time.
+A note is read one choice at a time, because a small model does one thing
+better than several. At every level where records are alternatives, it is
+asked a single question -- which of these is the note about? -- and answered
+with one name. The hints beside each name are what makes that answerable: a
+bare label says little, while its description says when it applies. Then only
+the chosen record's fields are offered, so there is nothing else to fill by
+mistake. Offered every record at once, it fills the first and ignores the
+rest; the answer is right there in the list, so it stops reading. Short calls
+beat one that has to choose and extract at the same time.
 
-When the form already carries a kind, that first question is skipped: the
-operator has answered it, and the assistant only fills fields. Left to guess,
-a model this small usually guesses wrong, so its answer is a fallback, not the
-normal path. The same goes for the record inside the kind: if the operator has
-picked one, the grammar offers only that record, so the reply cannot land in
-its sibling. With no such choice, both are offered and `_settle` keeps the
-first one the note supports.
+The ladder descends as far as the schema nests: choosing the kind leaves the
+report inside it, choosing that report leaves its fields. When the form already
+carries a choice, that question is skipped -- the operator has answered it --
+and the walk starts one level down. Left to guess, a model this small usually
+guesses wrong, so its answer is a fallback, not the normal path. If a question
+cannot be answered at all, the records it was about are offered together and
+`_settle` keeps the first one the note supports.
 
 Two things are deliberately not left to the model. It is never asked for
 `note`, which is the operator's own text, nor told about fields the server owns,
@@ -126,74 +129,92 @@ def _tree(node: dict[str, Any], root: dict[str, Any], depth: int = 0) -> list[st
     return lines
 
 
-def _guide(
-    node: dict[str, Any], root: dict[str, Any], record: str | None = None
-) -> list[str]:
-    """One line per field, laid out for what the prompt actually offers."""
-    return _tree(node, root) if record else _paths(node, root)
+def _guide(schema: dict[str, Any], branch: str) -> list[str]:
+    """One line per field, laid out for what the prompt actually offers.
+
+    A branch still holding several records needs dotted paths to keep them
+    apart; a branch narrowed to one record reads better as a heading with its
+    fields indented beneath it.
+    """
+    remaining = _records(_resolve(schema["properties"][branch], schema), schema)
+    return _tree(schema, schema) if len(remaining) < 2 else _paths(schema, schema)
 
 
-def _records(name: str, root: dict[str, Any] | None = None) -> list[str]:
-    """The nested records inside a branch, in schema order.
+def _records(
+    node: dict[str, Any], root: dict[str, Any] | None = None
+) -> dict[str, str]:
+    """The records inside `node`, each with the line that says when it applies.
 
     A record is any property that is itself an object; plain fields such as a
-    subject are not. This keeps the filter free of domain names.
+    subject are not. This keeps the walk free of domain names.
     """
     root = root or _SCHEMA
-    branch = _resolve(root["properties"][name], root)
-    return [
-        key
-        for key, field in (branch.get("properties") or {}).items()
-        if _resolve(field, root).get("properties")
-    ]
+    found: dict[str, str] = {}
+    for key, field in (node.get("properties") or {}).items():
+        resolved = _resolve(field, root)
+        if resolved.get("properties"):
+            found[key] = " ".join(
+                (field.get("description") or resolved.get("description") or "").split()
+            )
+    return found
 
 
 _SCHEMA = _proposal_schema()
 BRANCHES = list(_SCHEMA.get("properties") or {})
-
-# The kind question names the branches and nothing else: one line each, so the
-# choice is about meaning, not about the fields that follow.
-_KINDS = "\n".join(
-    f"{name}: " + " ".join((_resolve(_SCHEMA["properties"][name], _SCHEMA).get("description") or "").split())
-    for name in BRANCHES
-)
 
 HEAD = (
     "Turn a note into a record.\n"
     "Use only these fields. Omit anything the note does not state. "
     "Never invent a value. Copy ids, names and times exactly as written.\n\n"
 )
-ASK = "Which kind of record is this note? Answer with one.\n\n" + _KINDS + "\n"
+ASK_KIND = "Which kind of record is this note? Answer with one."
+ASK_RECORD = "Which record does this note describe? Answer with one."
 
 
-def _kind_response() -> dict[str, Any]:
-    return {
-        "title": "Kind",
+def _choose(note: str, question: str, records: dict[str, str]) -> str | None:
+    """Ask which one of `records` the note is about, and return its name.
+
+    One question, one answer, with one line per choice: the label plus the
+    description that says when it applies. Nothing else is in the prompt, so
+    there is nothing to extract at once.
+    """
+    lines = [f"{name}: {text}" if text else name for name, text in records.items()]
+    system = "\n\n".join((question, "\n".join(lines))) + "\n"
+    schema = {
+        "title": "Choice",
         "type": "object",
-        "properties": {"kind": {"enum": BRANCHES}},
-        "required": ["kind"],
+        "properties": {"choice": {"enum": list(records)}},
+        "required": ["choice"],
         "additionalProperties": False,
     }
+    try:
+        answer = _chat(schema).invoke([SystemMessage(system), HumanMessage(note)])
+    except Exception:
+        return None
+    chosen = answer.get("choice") if isinstance(answer, dict) else None
+    return chosen if chosen in records else None
 
 
-def _branch_response(name: str, record: str | None = None) -> dict[str, Any]:
-    """One branch, alone, so there is nothing else to fill by mistake.
+def _branch_response(path: list[str]) -> dict[str, Any]:
+    """The one path the walk settled on, alone, so nothing else can be filled.
 
-    Given a `record` inside that branch, its siblings are dropped too: the
-    operator already chose the one that should be filled.
+    Each name on the path drops its siblings from the grammar, down to the
+    fields of the last record.
     """
     schema = copy.deepcopy(_SCHEMA)
-    branch = _resolve(schema["properties"][name], schema)
-    records = _records(name, schema)
-    if record in records:
-        for other in records:
-            if other != record:
-                branch["properties"].pop(other)
+    branch_name = path[0]
+    schema["properties"] = {branch_name: schema["properties"][branch_name]}
+    node = _resolve(schema["properties"][branch_name], schema)
+    for name in path[1:]:
+        for other in _records(node, schema):
+            if other != name:
+                node["properties"].pop(other)
+        node = _resolve(node["properties"][name], schema)
     return {
         "title": "Proposal",
         "type": "object",
-        "properties": {name: schema["properties"][name]},
-        "required": [name],
+        "properties": {branch_name: schema["properties"][branch_name]},
+        "required": [branch_name],
         "$defs": schema["$defs"],
         "additionalProperties": False,
     }
@@ -252,12 +273,7 @@ def _settle(values: dict[str, Any], note: str) -> dict[str, Any] | None:
 
 def _ask_kind(note: str) -> str | None:
     """Read the kind from the note, for when the form has no choice yet."""
-    try:
-        choice = _chat(_kind_response()).invoke([SystemMessage(ASK), HumanMessage(note)])
-    except Exception:
-        return None
-    chosen = choice.get("kind") if isinstance(choice, dict) else None
-    return chosen if chosen in BRANCHES else None
+    return _choose(note, ASK_KIND, _records(_SCHEMA))
 
 
 def prefill(
@@ -266,9 +282,9 @@ def prefill(
     """Proposed `data` values, or {} when the assistant cannot help.
 
     `kind` and `record` are the choices already on the form. Passed in, they
-    are trusted and the assistant only fills fields; omitted, it has to read
-    the note for them, which is the part a small model does worst. An unknown
-    record is ignored, leaving both offered.
+    are trusted and that question is skipped; the walk starts below them.
+    Omitted, each one is asked, and the fields below it are then the only ones
+    offered.
     """
     text = note.strip()
     if not text:
@@ -278,9 +294,20 @@ def prefill(
     if name is None or name not in BRANCHES:
         return {}
 
+    path = [name]
+    node = _resolve(_SCHEMA["properties"][name], _SCHEMA)
+    while records := _records(node):
+        # The operator's choice at the first level, then the assistant's below.
+        chosen = record if record in records else _choose(text, ASK_RECORD, records)
+        if chosen is None:
+            break
+        path.append(chosen)
+        node = _resolve(node["properties"][chosen], _SCHEMA)
+        record = None
+
     try:
-        schema = _branch_response(name, record)
-        system = HEAD + "\n".join(_guide(schema, schema, record))
+        schema = _branch_response(path)
+        system = HEAD + "\n".join(_guide(schema, name))
         proposal = _chat(schema).invoke([SystemMessage(system), HumanMessage(text)])
     except Exception:
         return {}
@@ -311,13 +338,16 @@ def warmup(pause: float = 1.5, tries: int = 20) -> None:
         return
 
     try:
-        _chat(_kind_response()).invoke([SystemMessage(ASK), HumanMessage("warm up")])
+        # Each question gets its own grammar, and so does each path answer:
+        # a grammar compiles only the first time it is seen.
+        _choose("warm up", ASK_KIND, _records(_SCHEMA))
         for name in BRANCHES:
-            # The full branch, then each record on its own: the form may carry
-            # either, and a grammar compiles only the first time it is seen.
-            for record in [None, *_records(name)]:
-                schema = _branch_response(name, record)
-                system = HEAD + "\n".join(_guide(schema, schema, record))
+            node = _resolve(_SCHEMA["properties"][name], _SCHEMA)
+            records = _records(node, _SCHEMA)
+            _choose("warm up", ASK_RECORD, records)
+            for record in [None, *records]:
+                schema = _branch_response([name] if record is None else [name, record])
+                system = HEAD + "\n".join(_guide(schema, name))
                 _chat(schema).invoke([SystemMessage(system), HumanMessage("warm up")])
     except Exception:
         pass
