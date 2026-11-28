@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS deliveries (
     address        TEXT NOT NULL,
     scheduled_date TEXT NOT NULL
 );
+
+-- The office staff, by name and role.
+CREATE TABLE IF NOT EXISTS employees (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    designation TEXT NOT NULL
+);
 """
 
 # A demo list, written once into an empty table so the workbench has something
@@ -30,6 +37,25 @@ SEED_DELIVERIES = (
     ("5521", "27 Harbour Way, Hull", "2026-11-29"),
     ("6677", "3 Station Approach, Hull", "2026-11-29"),
     ("7788", "12 Queen Street, York", "2026-11-30"),
+)
+
+# Fifteen staff, five of them drivers. Written once into an empty table.
+SEED_EMPLOYEES = (
+    ("Daniel Okafor", "Driver"),
+    ("Priya Nair", "Driver"),
+    ("Tomasz Kowalski", "Driver"),
+    ("Aisha Rahman", "Driver"),
+    ("Liam Brennan", "Driver"),
+    ("Grace Whitfield", "Dispatcher"),
+    ("Marcus Ellery", "Dispatcher"),
+    ("Sofia Romano", "Customer Service"),
+    ("Ben Alderley", "Customer Service"),
+    ("Hana Suzuki", "Operations Manager"),
+    ("Owen Prichard", "Warehouse Operative"),
+    ("Nadia Farouk", "Warehouse Operative"),
+    ("Callum Reidy", "Fleet Coordinator"),
+    ("Elena Petrova", "Billing Clerk"),
+    ("Jonah Mensah", "Depot Supervisor"),
 )
 
 
@@ -59,6 +85,11 @@ def init_db() -> None:
             conn.executemany(
                 "INSERT INTO deliveries (id, address, scheduled_date) VALUES (?, ?, ?)",
                 SEED_DELIVERIES,
+            )
+        if conn.execute("SELECT 1 FROM employees LIMIT 1").fetchone() is None:
+            conn.executemany(
+                "INSERT INTO employees (name, designation) VALUES (?, ?)",
+                SEED_EMPLOYEES,
             )
 
 

@@ -199,3 +199,11 @@ class Delivery(BaseModel):
     id: str
     address: str
     scheduled_date: str
+
+
+class Employee(BaseModel):
+    """Read model for the staff list: a colleague and their role."""
+
+    id: int
+    name: str
+    designation: str

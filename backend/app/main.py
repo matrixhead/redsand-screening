@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import db, store
 from .models import (
     Delivery,
+    Employee,
     Entry,
     EntryCreate,
     EntryData,
@@ -61,6 +62,12 @@ def list_entries(limit: int = Query(100, ge=1, le=500)) -> list[Entry]:
 def list_deliveries() -> list[Delivery]:
     """The reference list the office already holds. Read-only for now."""
     return [Delivery(**row) for row in store.list_deliveries()]
+
+
+@app.get("/api/employees", response_model=list[Employee])
+def list_employees() -> list[Employee]:
+    """The staff list the office already holds. Read-only for now."""
+    return [Employee(**row) for row in store.list_employees()]
 
 
 @app.get("/api/entries/{entry_id}", response_model=Entry)

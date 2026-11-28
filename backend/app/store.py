@@ -36,6 +36,16 @@ def list_deliveries() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def list_employees() -> list[dict[str, Any]]:
+    """The staff list, grouped by role and then by name."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT id, name, designation FROM employees"
+            " ORDER BY designation, name"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_entry(entry_id: int) -> dict[str, Any] | None:
     with connection() as conn:
         row = conn.execute(
