@@ -3,7 +3,7 @@
 Optional. Without it, the form is simply blank and saving works as always.
 
 ```sh
-./fetch.sh   # llama.cpp build + 259 MB model, downloaded once
+./fetch.sh   # llama.cpp build + 229 MB model, downloaded once
 ./serve.sh   # listens on 127.0.0.1:8080, one slot, 2 threads
 ```
 

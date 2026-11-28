@@ -5,7 +5,7 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 BUILD=b12823
-MODEL=SmolLM2-360M-Instruct-Q4_K_M.gguf
+MODEL=LFM2.5-350M-Q4_K_M.gguf
 
 mkdir -p "$HERE/bin" "$HERE/models"
 
@@ -19,7 +19,7 @@ fi
 if [ ! -f "$HERE/models/$MODEL" ]; then
   echo "fetching $MODEL"
   curl -fL --progress-bar \
-    "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/$MODEL" \
+    "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/$MODEL" \
     -o "$HERE/models/$MODEL"
 fi
 
