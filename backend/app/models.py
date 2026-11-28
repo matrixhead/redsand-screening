@@ -246,6 +246,12 @@ class DeliveryStop(BaseModel):
     position: int
     """The stop's place on the route, counting from 1."""
 
+    lat: float | None = None
+    """Latitude of the stop, for drawing the run on the map."""
+
+    lng: float | None = None
+    """Longitude of the stop, for drawing the run on the map."""
+
 
 class RouteStatus(BaseModel):
     """Read model for where a run stands: one row per route, rewritten in place

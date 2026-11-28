@@ -23,6 +23,8 @@ export const listRoutes = () => request('/api/routes')
 
 export const listRouteStatus = () => request('/api/route-status')
 
+export const listDeliveryStops = () => request('/api/delivery-stops')
+
 export const deleteFieldReport = (id) =>
   request(`/api/field-reports/${id}`, { method: 'DELETE' })
 

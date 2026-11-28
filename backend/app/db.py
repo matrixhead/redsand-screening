@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator
 
-from .seed import seed_all
+from .seed import backfill_stop_coordinates, seed_all
 
 DB_PATH = os.environ.get("SWIFTROUTE_DB", "swiftroute.db")
 
@@ -41,13 +41,17 @@ CREATE TABLE IF NOT EXISTS routes (
 
 -- One planned stop on a run: where a delivery sits on its route and when it
 -- should get there. The delivery and the route are named by their own ids.
+-- `lat`/`lng` place the stop on the map, so a run can be drawn and the driver
+-- pinned where they last reported.
 CREATE TABLE IF NOT EXISTS delivery_stops (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     delivery_id TEXT NOT NULL,
     route_id    TEXT NOT NULL,
     location    TEXT NOT NULL,
     eta         TEXT NOT NULL,
-    position    INTEGER NOT NULL
+    position    INTEGER NOT NULL,
+    lat         REAL,
+    lng         REAL
 );
 
 -- Where each run is right now: one row per route, so the office can see the
@@ -100,7 +104,9 @@ def init_db() -> None:
         conn.executescript(SCHEMA)
         if _add_draft_column(conn):
             _mark_quick_notes(conn)
+        _add_stop_columns(conn)
         seed_all(conn)
+        backfill_stop_coordinates(conn)
 
 
 def _has_note_column(conn: sqlite3.Connection) -> bool:
@@ -114,6 +120,14 @@ def _add_draft_column(conn: sqlite3.Connection) -> bool:
         return False
     conn.execute("ALTER TABLE entries ADD COLUMN draft INTEGER NOT NULL DEFAULT 0")
     return True
+
+
+def _add_stop_columns(conn: sqlite3.Connection) -> None:
+    """Add map coordinates to a stop table created before the map existed."""
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(delivery_stops)")]
+    for name in ("lat", "lng"):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE delivery_stops ADD COLUMN {name} REAL")
 
 
 def _mark_quick_notes(conn: sqlite3.Connection) -> None:

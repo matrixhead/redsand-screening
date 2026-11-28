@@ -40,7 +40,7 @@ def list_delivery_stops() -> list[dict[str, Any]]:
     """The planned stops, route by route in the order the driver works them."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id, delivery_id, route_id, location, eta, position"
+            "SELECT id, delivery_id, route_id, location, eta, position, lat, lng"
             " FROM delivery_stops ORDER BY route_id, position"
         ).fetchall()
     return [dict(row) for row in rows]

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { listRoutes, listRouteStatus } from '../api'
+import { listDeliveryStops, listRoutes, listRouteStatus } from '../api'
 import { labelOf } from '../schema'
+import RouteMap from '../RouteMap'
 import Shell from '../Shell'
 
 export default function RoutesPage() {
   const [routes, setRoutes] = useState([])
   const [statuses, setStatuses] = useState([])
+  const [stops, setStops] = useState([])
   const [city, setCity] = useState('')
   const [routeId, setRouteId] = useState('')
   const [loading, setLoading] = useState(true)
@@ -13,11 +15,12 @@ export default function RoutesPage() {
 
   useEffect(() => {
     let live = true
-    Promise.all([listRoutes(), listRouteStatus()])
-      .then(([loadedRoutes, loadedStatuses]) => {
+    Promise.all([listRoutes(), listRouteStatus(), listDeliveryStops()])
+      .then(([loadedRoutes, loadedStatuses, loadedStops]) => {
         if (!live) return
         setRoutes(loadedRoutes)
         setStatuses(loadedStatuses)
+        setStops(loadedStops)
       })
       .catch(() => {
         if (live) setError('Could not load the routes.')
@@ -37,6 +40,10 @@ export default function RoutesPage() {
     .sort((a, b) => a.route_id.localeCompare(b.route_id))
   const selected = cityRoutes.find((route) => route.route_id === routeId)
   const current = statuses.find((status) => status.route_id === routeId)
+
+  // Only this city's stops: the map is the city, not the whole country.
+  const cityRouteIds = new Set(cityRoutes.map((route) => route.route_id))
+  const cityStops = stops.filter((stop) => cityRouteIds.has(stop.route_id))
 
   return (
     <Shell>
@@ -115,10 +122,18 @@ export default function RoutesPage() {
               <dd>{current ? labelOf(current.status) : '—'}</dd>
             </div>
             <div>
-              <dt>Current stop</dt>
+              <dt>Last reported stop</dt>
               <dd>{current ? `Stop ${current.current_position}` : '—'}</dd>
             </div>
           </dl>
+
+          <RouteMap
+            routes={cityRoutes}
+            stops={cityStops}
+            statuses={statuses}
+            selectedId={selected.route_id}
+            city={selected.city}
+          />
         </section>
       )}
     </Shell>

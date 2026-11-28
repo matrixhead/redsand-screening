@@ -48,13 +48,15 @@ SEED_ROUTES = (
 
 # The planned stops each run makes, in the order the driver works them.
 # `position` is the stop number on that route; `eta` is local wall-clock.
+# Coordinates are approximate building locations inside each city, enough to
+# draw the run and pin the driver's last reported stop.
 SEED_DELIVERY_STOPS = (
-    ("4412", "R-01", "14 Mill Road, Leeds", "2026-11-28 09:30", 1),
-    ("4413", "R-02", "8 Chapel Street, Leeds", "2026-11-28 11:15", 1),
-    ("5521", "R-03", "27 Harbour Way, Hull", "2026-11-29 10:00", 1),
-    ("6677", "R-04", "3 Station Approach, Hull", "2026-11-29 13:45", 1),
-    ("3310", "R-05", "41 Beech Avenue, York", "2026-11-30 09:15", 1),
-    ("7788", "R-05", "12 Queen Street, York", "2026-11-30 12:40", 2),
+    ("4412", "R-01", "14 Mill Road, Leeds", "2026-11-28 09:30", 1, 53.8044, -1.5452),
+    ("4413", "R-02", "8 Chapel Street, Leeds", "2026-11-28 11:15", 1, 53.7966, -1.5572),
+    ("5521", "R-03", "27 Harbour Way, Hull", "2026-11-29 10:00", 1, 53.7412, -0.3290),
+    ("6677", "R-04", "3 Station Approach, Hull", "2026-11-29 13:45", 1, 53.7496, -0.3420),
+    ("3310", "R-05", "41 Beech Avenue, York", "2026-11-30 09:15", 1, 53.9654, -1.0946),
+    ("7788", "R-05", "12 Queen Street, York", "2026-11-30 12:40", 2, 53.9538, -1.0795),
 )
 
 # Where each run stands right now: the status and the stop it is at.
@@ -112,7 +114,8 @@ def seed_all(conn: sqlite3.Connection) -> None:
     if conn.execute("SELECT 1 FROM delivery_stops LIMIT 1").fetchone() is None:
         conn.executemany(
             "INSERT INTO delivery_stops"
-            " (delivery_id, route_id, location, eta, position) VALUES (?, ?, ?, ?, ?)",
+            " (delivery_id, route_id, location, eta, position, lat, lng)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
             SEED_DELIVERY_STOPS,
         )
     if conn.execute("SELECT 1 FROM route_status LIMIT 1").fetchone() is None:
@@ -130,6 +133,17 @@ def seed_all(conn: sqlite3.Connection) -> None:
         conn.executemany(
             "INSERT INTO customer_enquiries (msg) VALUES (?)",
             SEED_CUSTOMER_ENQUIRIES,
+        )
+
+
+def backfill_stop_coordinates(conn: sqlite3.Connection) -> None:
+    """Give map coordinates to stops stored before the map existed."""
+    for stop in SEED_DELIVERY_STOPS:
+        delivery_id, lat, lng = stop[0], stop[5], stop[6]
+        conn.execute(
+            "UPDATE delivery_stops SET lat = ?, lng = ?"
+            " WHERE delivery_id = ? AND (lat IS NULL OR lng IS NULL)",
+            (lat, lng, delivery_id),
         )
 
 
