@@ -43,7 +43,7 @@ class _Strict(BaseModel):
 class _Record(_Strict):
     """A record says what type it is, wherever it appears."""
 
-    kind: Kind | None = Field(None, description="Type of record")
+    kind: Kind | None = Field(default=None, description="Type of record")
 
 
 # --- Entry data -------------------------------------------------------------
