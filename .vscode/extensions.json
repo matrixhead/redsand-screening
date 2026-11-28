@@ -1,0 +1,20 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "ms-python.debugpy",
+    "charliermarsh.ruff",
+    "astral-sh.ty",
+    "oxc.oxc-vscode",
+    "tamasfe.even-better-toml",
+    "editorconfig.editorconfig",
+    "qwtel.sqlite-viewer",
+    "ggml-org.llama-vscode"
+  ],
+  "unwantedRecommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "ms-python.black-formatter",
+    "ms-python.flake8",
+    "ms-python.isort"
+  ]
+}
