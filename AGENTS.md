@@ -27,3 +27,5 @@ Scope is intake only. No outbound replies or messaging.
 
 - Keep responses short.
 - No tests.
+- Never commit, stage, or otherwise record changes in git. Leave every change
+  in the working tree so the user can review the diff and commit it themselves.
