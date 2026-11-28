@@ -6,7 +6,7 @@ from typing import Any
 
 from .db import connection
 
-_COLUMNS = "id, data"
+_COLUMNS = "id, data, draft"
 
 
 def _now() -> str:
@@ -15,7 +15,7 @@ def _now() -> str:
 
 
 def _row_to_entry(row) -> dict[str, Any]:
-    return {"id": row["id"], "data": json.loads(row["data"])}
+    return {"id": row["id"], "data": json.loads(row["data"]), "draft": bool(row["draft"])}
 
 
 def list_entries(limit: int = 100) -> list[dict[str, Any]]:
@@ -110,12 +110,13 @@ def get_entry(entry_id: int) -> dict[str, Any] | None:
     return _row_to_entry(row) if row else None
 
 
-def create_entry(data: dict[str, Any]) -> dict[str, Any]:
+def create_entry(data: dict[str, Any], draft: bool = False) -> dict[str, Any]:
     # The stamp is the server's, whatever the caller sent.
     data = {**data, "created_at": _now()}
     with connection() as conn:
         cursor = conn.execute(
-            "INSERT INTO entries (data) VALUES (?)", (json.dumps(data),)
+            "INSERT INTO entries (data, draft) VALUES (?, ?)",
+            (json.dumps(data), 1 if draft else 0),
         )
         row = conn.execute(
             f"SELECT {_COLUMNS} FROM entries WHERE id = ?", (cursor.lastrowid,)
@@ -138,8 +139,9 @@ def update_entry(entry_id: int, data: dict[str, Any] | None) -> dict[str, Any] |
                 data["created_at"] = stamp
             else:
                 data.pop("created_at", None)
+            # Saving the form is the last edit: a draft becomes a final entry.
             conn.execute(
-                "UPDATE entries SET data = ? WHERE id = ?",
+                "UPDATE entries SET data = ?, draft = 0 WHERE id = ?",
                 (json.dumps(data), entry_id),
             )
     return get_entry(entry_id)

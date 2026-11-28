@@ -81,7 +81,7 @@ export default function EntriesPage() {
 
     setSaving(true)
     setSaveError(null)
-    createEntry({ data: { kind: quickKind, note: text } })
+    createEntry({ data: { kind: quickKind, note: text }, draft: true })
       .then((entry) => {
         // Same order as the list endpoint: newest first.
         setEntries((current) => [entry, ...current])
@@ -161,9 +161,11 @@ export default function EntriesPage() {
             {entries.map((entry) => (
               <li key={entry.id}>
                 <a href={`#/entries/${entry.id}`}>
-                  {entry.data?.kind && (
-                    <small>{labelOf(entry.data.kind)}</small>
-                  )}
+                  <small>
+                    {[entry.data?.kind && labelOf(entry.data.kind), entry.draft && 'Draft']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
                   <span>{entry.data?.note || <em>No note</em>}</span>
                 </a>
               </li>

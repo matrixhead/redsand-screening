@@ -9,9 +9,12 @@ from .seed import seed_all
 DB_PATH = os.environ.get("SWIFTROUTE_DB", "swiftroute.db")
 
 SCHEMA = """
+-- A draft is a quick-captured note: it can still be opened and completed.
+-- Anything else has been through the form and is read-only.
 CREATE TABLE IF NOT EXISTS entries (
-    id   INTEGER PRIMARY KEY AUTOINCREMENT,
-    data TEXT NOT NULL DEFAULT '{}'
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    data  TEXT NOT NULL DEFAULT '{}',
+    draft INTEGER NOT NULL DEFAULT 0
 );
 
 -- The deliveries the office already knows about, for looking up by number.
@@ -73,11 +76,33 @@ def init_db() -> None:
         if _has_note_column(conn):
             _fold_note_into_data(conn)
         conn.executescript(SCHEMA)
+        if _add_draft_column(conn):
+            _mark_quick_notes(conn)
         seed_all(conn)
 
 
 def _has_note_column(conn: sqlite3.Connection) -> bool:
     return any(row["name"] == "note" for row in conn.execute("PRAGMA table_info(entries)"))
+
+
+def _add_draft_column(conn: sqlite3.Connection) -> bool:
+    """Add the draft flag to a table created before it existed."""
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(entries)")]
+    if "draft" in columns:
+        return False
+    conn.execute("ALTER TABLE entries ADD COLUMN draft INTEGER NOT NULL DEFAULT 0")
+    return True
+
+
+def _mark_quick_notes(conn: sqlite3.Connection) -> None:
+    """Upgrade rows captured as bare notes: a kind and a note, nothing sorted out."""
+    for row in conn.execute("SELECT id, data FROM entries").fetchall():
+        try:
+            data = json.loads(row["data"] or "{}")
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and set(data) <= {"kind", "note", "created_at"}:
+            conn.execute("UPDATE entries SET draft = 1 WHERE id = ?", (row["id"],))
 
 
 def _fold_note_into_data(conn: sqlite3.Connection) -> None:

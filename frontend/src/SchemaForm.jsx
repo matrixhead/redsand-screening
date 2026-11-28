@@ -10,7 +10,7 @@ const NO_CHOICE = 'Choose…'
 
 // One control per schema field. Nested records become fieldsets, so adding a
 // field on the backend shows up here without touching this file.
-function Fields({ node, root, value, onChange, depth = 0 }) {
+function Fields({ node, root, value, onChange, depth = 0, readOnly = false }) {
   const kinds = kindValues(unwrap(node, root))
 
   return Object.entries(unwrap(node, root).properties ?? {}).map(([key, field]) => {
@@ -40,6 +40,7 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
             value={value[key] ?? {}}
             onChange={set}
             depth={depth + 1}
+            readOnly={readOnly}
           />
         </fieldset>
       )
@@ -52,7 +53,13 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
       return (
         <label key={key} className="field" htmlFor={id}>
           <span>{label}</span>
-          <select id={id} value={chosen} onChange={(e) => set(e.target.value)} required={!optional}>
+          <select
+            id={id}
+            value={chosen}
+            onChange={(e) => set(e.target.value)}
+            required={!optional}
+            disabled={readOnly}
+          >
             <option value="" disabled={!optional}>
               {optional ? 'None' : NO_CHOICE}
             </option>
@@ -74,6 +81,7 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
             type="checkbox"
             checked={Boolean(value[key])}
             onChange={(e) => set(e.target.checked)}
+            disabled={readOnly}
           />
           <span>{label}</span>
         </label>
@@ -91,6 +99,7 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
           value={value[key] ?? ''}
           required={!optional}
           placeholder={resolved.description ?? ''}
+          readOnly={readOnly}
           onChange={(e) =>
             set(numeric && e.target.value !== '' ? Number(e.target.value) : e.target.value)
           }
@@ -100,7 +109,15 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
   })
 }
 
-export default function SchemaForm({ schema, entry, saving, error, onSubmit, onCancel }) {
+export default function SchemaForm({
+  schema,
+  entry,
+  saving,
+  error,
+  onSubmit,
+  onCancel,
+  readOnly = false,
+}) {
   const kinds = kindValues(schema)
   const [values, setValues] = useState(() =>
     initialValues(schema, schema, entry?.data ?? {}),
@@ -169,6 +186,8 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
         <p className="hint">Created {new Date(values.created_at).toLocaleString()}</p>
       )}
 
+      {readOnly && <p className="hint">Saved. This entry cannot be edited.</p>}
+
       <label className="field" htmlFor="note">
         <span>Note</span>
         <textarea
@@ -176,30 +195,41 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
           rows={2}
           value={values.note ?? ''}
           onChange={(e) => setValues({ ...values, note: e.target.value })}
+          readOnly={readOnly}
         />
       </label>
 
-      <div className="actions">
-        <button
-          type="button"
-          className="ghost"
-          onClick={suggest}
-          disabled={suggesting || !values.note?.trim() || !kinds.includes(values.kind)}
-        >
-          {suggesting ? 'Reading…' : 'Suggest fields'}
-        </button>
-        {suggestion && <p className="hint">{suggestion}</p>}
-      </div>
-      <Fields node={schema} root={schema} value={values} onChange={setValues} />
+      {!readOnly && (
+        <div className="actions">
+          <button
+            type="button"
+            className="ghost"
+            onClick={suggest}
+            disabled={suggesting || !values.note?.trim() || !kinds.includes(values.kind)}
+          >
+            {suggesting ? 'Reading…' : 'Suggest fields'}
+          </button>
+          {suggestion && <p className="hint">{suggestion}</p>}
+        </div>
+      )}
+      <Fields
+        node={schema}
+        root={schema}
+        value={values}
+        onChange={setValues}
+        readOnly={readOnly}
+      />
 
       {error && <p role="alert">{error}</p>}
 
       <div className="actions">
-        <button type="submit" disabled={saving || !kinds.includes(values.kind)}>
-          {saving ? 'Saving…' : 'Save entry'}
-        </button>
+        {!readOnly && (
+          <button type="submit" disabled={saving || !kinds.includes(values.kind)}>
+            {saving ? 'Saving…' : 'Save entry'}
+          </button>
+        )}
         <button type="button" className="ghost" onClick={onCancel} disabled={saving}>
-          Cancel
+          {readOnly ? 'Back' : 'Cancel'}
         </button>
       </div>
     </form>

@@ -3,9 +3,12 @@
 `EntryData` is the formal shape of an entry: the single place the structured
 record is declared, and what writes are validated against. Everything an
 operator saves lives in it, including the free-text `note`, so a row is just
-an id plus this record. Reads never come through it (see `Entry`), so older
-rows always still list. `created_at` is the one field the server owns: it is
-stamped on write and preserved on edit, and the assistant never sees it.
+an id, the record, and a draft flag. Reads never come through it (see `Entry`),
+so older rows always still list. `created_at` is the one field the server owns:
+it is stamped on write and preserved on edit, and the assistant never sees it.
+
+A draft is a note captured in a hurry: it can be opened and completed, and it
+becomes a final, read-only entry when the form is saved.
 
 Nesting, one level at a time:
 
@@ -170,6 +173,9 @@ class EntryCreate(_Strict):
 
     data: EntryData
 
+    draft: bool = False
+    """True only for a quick-captured note that has not been sorted out yet."""
+
 
 class EntryUpdate(_Strict):
     """PATCH body. `data` replaces the whole record; omitting it changes nothing."""
@@ -193,6 +199,10 @@ class Entry(BaseModel):
     change still list instead of blocking the operator."""
 
     id: int
+
+    draft: bool = False
+    """Quick notes stay editable until the form is saved; final entries do not."""
+
     data: dict[str, Any] = Field(default_factory=dict)
 
 

@@ -82,14 +82,23 @@ export default function EntryFormPage({ entryId }) {
         return null
       })
       .then(() => navigate('/'))
-      .catch(() => setSaveError('Could not save. Try again.'))
+      .catch((error) =>
+        setSaveError(
+          error?.status === 409
+            ? 'This entry is saved and cannot be edited.'
+            : 'Could not save. Try again.',
+        ),
+      )
       .finally(() => setSaving(false))
   }
+
+  // A quick note stays open until the form is saved; then it is final.
+  const readOnly = Boolean(entry && !entry.draft)
 
   return (
     <main>
       <header className="bar">
-        <h1>{entryId ? 'Edit entry' : 'New entry'}</h1>
+        <h1>{entryId ? (readOnly ? 'Saved entry' : 'Edit entry') : 'New entry'}</h1>
         <a className="button ghost" href="#/">
           Back
         </a>
@@ -117,6 +126,7 @@ export default function EntryFormPage({ entryId }) {
           error={saveError}
           onSubmit={save}
           onCancel={() => navigate('/')}
+          readOnly={readOnly}
         />
       )}
 

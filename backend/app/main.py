@@ -130,19 +130,30 @@ def get_entry(entry_id: int) -> Entry:
 
 @app.post("/api/entries", response_model=Entry, status_code=status.HTTP_201_CREATED)
 def create_entry(payload: EntryCreate) -> Entry:
-    return Entry(**store.create_entry(payload.data.model_dump(exclude_none=True)))
+    return Entry(
+        **store.create_entry(
+            payload.data.model_dump(exclude_none=True), draft=payload.draft
+        )
+    )
 
 
 @app.patch("/api/entries/{entry_id}", response_model=Entry)
 def update_entry(entry_id: int, payload: EntryUpdate) -> Entry:
-    data = None
-    if "data" in payload.model_fields_set:
-        # `data` is replaced wholesale: a PATCH carrying data is the full form.
-        data = (
-            payload.data.model_dump(exclude_none=True) if payload.data is not None else {}
+    existing = store.get_entry(entry_id)
+    if existing is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+
+    if "data" not in payload.model_fields_set:
+        return Entry(**existing)
+
+    # The form save is the last edit: only a quick note can still be changed.
+    if not existing["draft"]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Entry is saved and cannot be edited"
         )
 
-    entry = store.update_entry(entry_id, data)
-    if entry is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
-    return Entry(**entry)
+    # `data` is replaced wholesale: a PATCH carrying data is the full form.
+    data = (
+        payload.data.model_dump(exclude_none=True) if payload.data is not None else {}
+    )
+    return Entry(**store.update_entry(entry_id, data))
