@@ -6,7 +6,12 @@ import {
   listEntries,
   listFieldReports,
 } from '../api'
+import { navigate } from '../router'
 import { kindValues, labelOf } from '../schema'
+
+// The feed hands a raw item to the form through this key; nothing is written
+// until the operator saves there.
+export const SEED_KEY = 'swiftroute:seed'
 
 function Feed({ title, loading, error, children }) {
   return (
@@ -83,6 +88,12 @@ export default function EntriesPage() {
       .finally(() => setSaving(false))
   }
 
+  // Hand the raw item to the entry form. Nothing is saved or deleted here.
+  function openInForm(kind, note, source, id) {
+    sessionStorage.setItem(SEED_KEY, JSON.stringify({ kind, note, source, id }))
+    navigate('/new')
+  }
+
   return (
     <main className="home">
       <header className="bar">
@@ -156,11 +167,7 @@ export default function EntriesPage() {
       </section>
 
       <aside className="home-side" aria-label="Incoming reports">
-        <Feed
-          title="Field reports"
-          loading={feedsLoading}
-          error={feedsError}
-        >
+        <Feed title="Field reports" loading={feedsLoading} error={feedsError}>
           {reports.length === 0 ? (
             <p>No reports yet.</p>
           ) : (
@@ -169,6 +176,14 @@ export default function EntriesPage() {
                 <li key={report.id}>
                   <small>Driver {report.driver_id}</small>
                   <span>{report.msg}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openInForm('field_update', report.msg, 'report', report.id)
+                    }
+                  >
+                    Make entry
+                  </button>
                 </li>
               ))}
             </ul>
@@ -187,6 +202,14 @@ export default function EntriesPage() {
               {enquiries.map((enquiry) => (
                 <li key={enquiry.pk}>
                   <span>{enquiry.msg}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openInForm('customer_ticket', enquiry.msg, 'enquiry', enquiry.pk)
+                    }
+                  >
+                    Make entry
+                  </button>
                 </li>
               ))}
             </ul>

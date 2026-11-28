@@ -75,6 +75,24 @@ def list_customer_enquiries(limit: int = 100) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def delete_field_report(report_id: int) -> bool:
+    """Remove a raw report once it has been turned into an entry."""
+    with connection() as conn:
+        cursor = conn.execute(
+            "DELETE FROM field_reports WHERE id = ?", (report_id,)
+        )
+    return cursor.rowcount > 0
+
+
+def delete_customer_enquiry(pk: int) -> bool:
+    """Remove a raw enquiry once it has been turned into an entry."""
+    with connection() as conn:
+        cursor = conn.execute(
+            "DELETE FROM customer_enquiries WHERE pk = ?", (pk,)
+        )
+    return cursor.rowcount > 0
+
+
 def get_entry(entry_id: int) -> dict[str, Any] | None:
     with connection() as conn:
         row = conn.execute(

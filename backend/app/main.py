@@ -93,6 +93,20 @@ def list_customer_enquiries(
     return [CustomerEnquiry(**row) for row in store.list_customer_enquiries(limit)]
 
 
+@app.delete("/api/field-reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_field_report(report_id: int) -> None:
+    """Drop a raw report once it has been saved as an entry."""
+    if not store.delete_field_report(report_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Field report not found")
+
+
+@app.delete("/api/customer-enquiries/{pk}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_customer_enquiry(pk: int) -> None:
+    """Drop a raw enquiry once it has been saved as an entry."""
+    if not store.delete_customer_enquiry(pk):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Customer enquiry not found")
+
+
 @app.get("/api/entries/{entry_id}", response_model=Entry)
 def get_entry(entry_id: int) -> Entry:
     entry = store.get_entry(entry_id)

@@ -7,6 +7,7 @@ async function request(path, options) {
     error.status = res.status
     throw error
   }
+  if (res.status === 204) return null
   return res.json()
 }
 
@@ -17,6 +18,12 @@ export const listFieldReports = (limit = 100) =>
 
 export const listCustomerEnquiries = (limit = 100) =>
   request(`/api/customer-enquiries?limit=${limit}`)
+
+export const deleteFieldReport = (id) =>
+  request(`/api/field-reports/${id}`, { method: 'DELETE' })
+
+export const deleteCustomerEnquiry = (pk) =>
+  request(`/api/customer-enquiries/${pk}`, { method: 'DELETE' })
 
 export const getEntry = (id) => request(`/api/entries/${id}`)
 
