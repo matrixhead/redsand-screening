@@ -14,6 +14,7 @@ from .models import (
     EntryData,
     EntryUpdate,
     PrefillNote,
+    Route,
 )
 from .prefill import prefill, warmup
 
@@ -68,6 +69,12 @@ def list_deliveries() -> list[Delivery]:
 def list_employees() -> list[Employee]:
     """The staff list the office already holds. Read-only for now."""
     return [Employee(**row) for row in store.list_employees()]
+
+
+@app.get("/api/routes", response_model=list[Route])
+def list_routes() -> list[Route]:
+    """The run list the office already holds. Read-only for now."""
+    return [Route(**row) for row in store.list_routes()]
 
 
 @app.get("/api/entries/{entry_id}", response_model=Entry)

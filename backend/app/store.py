@@ -46,6 +46,15 @@ def list_employees() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def list_routes() -> list[dict[str, Any]]:
+    """The run list, in route-number order."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT route_id, city, driver FROM routes ORDER BY route_id"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_entry(entry_id: int) -> dict[str, Any] | None:
     with connection() as conn:
         row = conn.execute(

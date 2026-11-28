@@ -207,3 +207,11 @@ class Employee(BaseModel):
     id: int
     name: str
     designation: str
+
+
+class Route(BaseModel):
+    """Read model for the run list: a fixed route and its driver."""
+
+    route_id: str
+    city: str
+    driver: str

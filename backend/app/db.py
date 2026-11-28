@@ -4,6 +4,8 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator
 
+from .seed import seed_all
+
 DB_PATH = os.environ.get("SWIFTROUTE_DB", "swiftroute.db")
 
 SCHEMA = """
@@ -26,37 +28,14 @@ CREATE TABLE IF NOT EXISTS employees (
     name        TEXT NOT NULL,
     designation TEXT NOT NULL
 );
+
+-- The fixed runs the office covers, each with the driver who owns it.
+CREATE TABLE IF NOT EXISTS routes (
+    route_id TEXT PRIMARY KEY,
+    city     TEXT NOT NULL,
+    driver   TEXT NOT NULL
+);
 """
-
-# A demo list, written once into an empty table so the workbench has something
-# to look up on first run. Operators never edit it here.
-SEED_DELIVERIES = (
-    ("3310", "41 Beech Avenue, York", "2026-11-30"),
-    ("4412", "14 Mill Road, Leeds", "2026-11-28"),
-    ("4413", "8 Chapel Street, Leeds", "2026-11-28"),
-    ("5521", "27 Harbour Way, Hull", "2026-11-29"),
-    ("6677", "3 Station Approach, Hull", "2026-11-29"),
-    ("7788", "12 Queen Street, York", "2026-11-30"),
-)
-
-# Fifteen staff, five of them drivers. Written once into an empty table.
-SEED_EMPLOYEES = (
-    ("Daniel Okafor", "Driver"),
-    ("Priya Nair", "Driver"),
-    ("Tomasz Kowalski", "Driver"),
-    ("Aisha Rahman", "Driver"),
-    ("Liam Brennan", "Driver"),
-    ("Grace Whitfield", "Dispatcher"),
-    ("Marcus Ellery", "Dispatcher"),
-    ("Sofia Romano", "Customer Service"),
-    ("Ben Alderley", "Customer Service"),
-    ("Hana Suzuki", "Operations Manager"),
-    ("Owen Prichard", "Warehouse Operative"),
-    ("Nadia Farouk", "Warehouse Operative"),
-    ("Callum Reidy", "Fleet Coordinator"),
-    ("Elena Petrova", "Billing Clerk"),
-    ("Jonah Mensah", "Depot Supervisor"),
-)
 
 
 def connect() -> sqlite3.Connection:
@@ -81,16 +60,7 @@ def init_db() -> None:
         if _has_note_column(conn):
             _fold_note_into_data(conn)
         conn.executescript(SCHEMA)
-        if conn.execute("SELECT 1 FROM deliveries LIMIT 1").fetchone() is None:
-            conn.executemany(
-                "INSERT INTO deliveries (id, address, scheduled_date) VALUES (?, ?, ?)",
-                SEED_DELIVERIES,
-            )
-        if conn.execute("SELECT 1 FROM employees LIMIT 1").fetchone() is None:
-            conn.executemany(
-                "INSERT INTO employees (name, designation) VALUES (?, ?)",
-                SEED_EMPLOYEES,
-            )
+        seed_all(conn)
 
 
 def _has_note_column(conn: sqlite3.Connection) -> bool:
