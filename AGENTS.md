@@ -16,7 +16,7 @@ Scope is intake only. No outbound replies or messaging.
 ## Shape of the thing
 
 - Single Docker container, single local-LAN PC, no login (incognito-ready demo).
-- Must run inside **500MB RAM and 1 vCPU**.
+- Must run inside **700MB RAM and 1 vCPU**.
 - Python backend (FastAPI, one uvicorn worker, SQLite in WAL mode).
 - React frontend built to static assets at image-build time, served by the backend.
 - Local LLM served over localhost HTTP, offline-capable, tightly memory-limited.
