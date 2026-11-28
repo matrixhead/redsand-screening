@@ -7,15 +7,13 @@ Run `python -m app.seed` to apply them without starting the server.
 
 import sqlite3
 
-# A demo list, written once into an empty table so the workbench has something
-# to look up on first run. Operators never edit it here.
-SEED_DELIVERIES = (
-    ("3310", "41 Beech Avenue, York", "2026-11-30"),
-    ("4412", "14 Mill Road, Leeds", "2026-11-28"),
-    ("4413", "8 Chapel Street, Leeds", "2026-11-28"),
-    ("5521", "27 Harbour Way, Hull", "2026-11-29"),
-    ("6677", "3 Station Approach, Hull", "2026-11-29"),
-    ("7788", "12 Queen Street, York", "2026-11-30"),
+# The deliveries, their planned stops and the live run statuses are generated
+# demo data: 500 stops on real streets across the three cities, baked into
+# `demo_routes` so the workbench never needs the network.
+from .demo_routes import (
+    SEED_DELIVERIES,
+    SEED_DELIVERY_STOPS,
+    SEED_ROUTE_STATUS,
 )
 
 # Fifteen staff, five of them drivers.
@@ -44,28 +42,6 @@ SEED_ROUTES = (
     ("R-03", "Hull", "Tomasz Kowalski"),
     ("R-04", "Hull", "Aisha Rahman"),
     ("R-05", "York", "Liam Brennan"),
-)
-
-# The planned stops each run makes, in the order the driver works them.
-# `position` is the stop number on that route; `eta` is local wall-clock.
-# Coordinates are approximate building locations inside each city, enough to
-# draw the run and pin the driver's last reported stop.
-SEED_DELIVERY_STOPS = (
-    ("4412", "R-01", "14 Mill Road, Leeds", "2026-11-28 09:30", 1, 53.8044, -1.5452),
-    ("4413", "R-02", "8 Chapel Street, Leeds", "2026-11-28 11:15", 1, 53.7966, -1.5572),
-    ("5521", "R-03", "27 Harbour Way, Hull", "2026-11-29 10:00", 1, 53.7412, -0.3290),
-    ("6677", "R-04", "3 Station Approach, Hull", "2026-11-29 13:45", 1, 53.7496, -0.3420),
-    ("3310", "R-05", "41 Beech Avenue, York", "2026-11-30 09:15", 1, 53.9654, -1.0946),
-    ("7788", "R-05", "12 Queen Street, York", "2026-11-30 12:40", 2, 53.9538, -1.0795),
-)
-
-# Where each run stands right now: the status and the stop it is at.
-SEED_ROUTE_STATUS = (
-    ("R-01", "en_route", 1, "2026-11-28 09:22"),
-    ("R-02", "delayed", 1, "2026-11-28 11:40"),
-    ("R-03", "en_route", 1, "2026-11-29 09:55"),
-    ("R-04", "en_route", 1, "2026-11-29 13:30"),
-    ("R-05", "scheduled", 1, "2026-11-30 08:00"),
 )
 
 # Raw driver reports, as they come in over the radio or by text.

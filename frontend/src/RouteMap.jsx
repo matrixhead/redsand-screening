@@ -143,17 +143,6 @@ export default function RouteMap({ routes, stops, statuses, selectedId, city }) 
 
     group.clearLayers()
 
-    const lats = placed.map((stop) => stop.lat)
-    const lngs = placed.map((stop) => stop.lng)
-
-    instance.setView(
-      [
-        (Math.min(...lats) + Math.max(...lats)) / 2,
-        (Math.min(...lngs) + Math.max(...lngs)) / 2,
-      ],
-      ZOOM,
-    )
-
     const runs = new Map()
     for (const stop of placed) {
       if (!runs.has(stop.route_id)) runs.set(stop.route_id, [])
@@ -169,6 +158,11 @@ export default function RouteMap({ routes, stops, statuses, selectedId, city }) 
     const currentStop =
       selectedRun.find((stop) => stop.position === status?.current_position) ??
       (status ? selectedRun.at(-1) : null)
+
+    // A full day of stops is wider than the panel, so open on the car: the
+    // numbered stops around it are the ones the operator is looking at.
+    const focus = currentStop ?? selectedRun[0] ?? placed[0]
+    instance.setView([focus.lat, focus.lng], ZOOM)
 
     for (const stop of placed) {
       const selected = stop.route_id === selectedId
