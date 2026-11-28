@@ -9,6 +9,7 @@ from . import db, store
 from .models import (
     CustomerEnquiry,
     Delivery,
+    DeliveryStop,
     Employee,
     Entry,
     EntryCreate,
@@ -17,6 +18,7 @@ from .models import (
     FieldReport,
     PrefillNote,
     Route,
+    RouteStatus,
 )
 from .prefill import configure, prefill, warmup
 
@@ -80,6 +82,12 @@ def list_deliveries() -> list[Delivery]:
     return [Delivery(**row) for row in store.list_deliveries()]
 
 
+@app.get("/api/delivery-stops", response_model=list[DeliveryStop])
+def list_delivery_stops() -> list[DeliveryStop]:
+    """The planned stops for each run, route by route. Read-only for now."""
+    return [DeliveryStop(**row) for row in store.list_delivery_stops()]
+
+
 @app.get("/api/employees", response_model=list[Employee])
 def list_employees() -> list[Employee]:
     """The staff list the office already holds. Read-only for now."""
@@ -90,6 +98,12 @@ def list_employees() -> list[Employee]:
 def list_routes() -> list[Route]:
     """The run list the office already holds. Read-only for now."""
     return [Route(**row) for row in store.list_routes()]
+
+
+@app.get("/api/route-status", response_model=list[RouteStatus])
+def list_route_status() -> list[RouteStatus]:
+    """Where each run stands right now. Read-only for now."""
+    return [RouteStatus(**row) for row in store.list_route_status()]
 
 
 @app.get("/api/field-reports", response_model=list[FieldReport])

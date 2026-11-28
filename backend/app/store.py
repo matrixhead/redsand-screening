@@ -36,6 +36,26 @@ def list_deliveries() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def list_delivery_stops() -> list[dict[str, Any]]:
+    """The planned stops, route by route in the order the driver works them."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT id, delivery_id, route_id, location, eta, position"
+            " FROM delivery_stops ORDER BY route_id, position"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_route_status() -> list[dict[str, Any]]:
+    """Where each run stands now, route by route."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT route_id, status, current_position, updated_at"
+            " FROM route_status ORDER BY route_id"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def list_employees() -> list[dict[str, Any]]:
     """The staff list, grouped by role and then by name."""
     with connection() as conn:

@@ -231,6 +231,38 @@ class Route(BaseModel):
     driver: str
 
 
+class DeliveryStop(BaseModel):
+    """Read model for the planned stops on a run: one delivery, where it sits
+    on its route, and when it should arrive."""
+
+    id: int
+    delivery_id: str
+    route_id: str
+    location: str
+
+    eta: str
+    """Estimated arrival, local wall-clock, matching `Deliveries.scheduled_date`."""
+
+    position: int
+    """The stop's place on the route, counting from 1."""
+
+
+class RouteStatus(BaseModel):
+    """Read model for where a run stands: one row per route, rewritten in place
+    as the driver moves on."""
+
+    route_id: str
+
+    status: str
+    """`scheduled`, `en_route`, `delayed` or `complete`."""
+
+    current_position: int
+    """The `position` of the stop the driver is at, matching `delivery_stops`."""
+
+    updated_at: str
+    """When the status last changed, server-stamped."""
+
+
 class FieldReport(BaseModel):
     """Read model for a raw report as a driver sent it in."""
 

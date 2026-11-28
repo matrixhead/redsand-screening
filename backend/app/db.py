@@ -39,6 +39,28 @@ CREATE TABLE IF NOT EXISTS routes (
     driver   TEXT NOT NULL
 );
 
+-- One planned stop on a run: where a delivery sits on its route and when it
+-- should get there. The delivery and the route are named by their own ids.
+CREATE TABLE IF NOT EXISTS delivery_stops (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    delivery_id TEXT NOT NULL,
+    route_id    TEXT NOT NULL,
+    location    TEXT NOT NULL,
+    eta         TEXT NOT NULL,
+    position    INTEGER NOT NULL
+);
+
+-- Where each run is right now: one row per route, so the office can see the
+-- current stop without walking the whole plan. `current_position` matches the
+-- `position` of a row in delivery_stops; `status` is scheduled, en_route,
+-- delayed or complete. `updated_at` is the server's stamp on each write.
+CREATE TABLE IF NOT EXISTS route_status (
+    route_id         TEXT PRIMARY KEY,
+    status           TEXT NOT NULL,
+    current_position INTEGER NOT NULL,
+    updated_at       TEXT NOT NULL
+);
+
 -- Raw reports as drivers send them in, before anyone sorts them out.
 CREATE TABLE IF NOT EXISTS field_reports (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -46,6 +46,26 @@ SEED_ROUTES = (
     ("R-05", "York", "Liam Brennan"),
 )
 
+# The planned stops each run makes, in the order the driver works them.
+# `position` is the stop number on that route; `eta` is local wall-clock.
+SEED_DELIVERY_STOPS = (
+    ("4412", "R-01", "14 Mill Road, Leeds", "2026-11-28 09:30", 1),
+    ("4413", "R-02", "8 Chapel Street, Leeds", "2026-11-28 11:15", 1),
+    ("5521", "R-03", "27 Harbour Way, Hull", "2026-11-29 10:00", 1),
+    ("6677", "R-04", "3 Station Approach, Hull", "2026-11-29 13:45", 1),
+    ("3310", "R-05", "41 Beech Avenue, York", "2026-11-30 09:15", 1),
+    ("7788", "R-05", "12 Queen Street, York", "2026-11-30 12:40", 2),
+)
+
+# Where each run stands right now: the status and the stop it is at.
+SEED_ROUTE_STATUS = (
+    ("R-01", "en_route", 1, "2026-11-28 09:22"),
+    ("R-02", "delayed", 1, "2026-11-28 11:40"),
+    ("R-03", "en_route", 1, "2026-11-29 09:55"),
+    ("R-04", "en_route", 1, "2026-11-29 13:30"),
+    ("R-05", "scheduled", 1, "2026-11-30 08:00"),
+)
+
 # Raw driver reports, as they come in over the radio or by text.
 # The driver ids are the five Driver rows in SEED_EMPLOYEES.
 SEED_FIELD_REPORTS = (
@@ -89,6 +109,18 @@ def seed_all(conn: sqlite3.Connection) -> None:
             "INSERT INTO routes (route_id, city, driver) VALUES (?, ?, ?)",
             SEED_ROUTES,
         )
+    if conn.execute("SELECT 1 FROM delivery_stops LIMIT 1").fetchone() is None:
+        conn.executemany(
+            "INSERT INTO delivery_stops"
+            " (delivery_id, route_id, location, eta, position) VALUES (?, ?, ?, ?, ?)",
+            SEED_DELIVERY_STOPS,
+        )
+    if conn.execute("SELECT 1 FROM route_status LIMIT 1").fetchone() is None:
+        conn.executemany(
+            "INSERT INTO route_status"
+            " (route_id, status, current_position, updated_at) VALUES (?, ?, ?, ?)",
+            SEED_ROUTE_STATUS,
+        )
     if conn.execute("SELECT 1 FROM field_reports LIMIT 1").fetchone() is None:
         conn.executemany(
             "INSERT INTO field_reports (driver_id, msg) VALUES (?, ?)",
@@ -109,8 +141,10 @@ def main() -> None:
     with connection() as conn:
         for table in (
             "deliveries",
+            "delivery_stops",
             "employees",
             "routes",
+            "route_status",
             "field_reports",
             "customer_enquiries",
         ):
