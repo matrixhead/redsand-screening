@@ -215,3 +215,18 @@ class Route(BaseModel):
     route_id: str
     city: str
     driver: str
+
+
+class FieldReport(BaseModel):
+    """Read model for a raw report as a driver sent it in."""
+
+    id: int
+    driver_id: int
+    msg: str
+
+
+class CustomerEnquiry(BaseModel):
+    """Read model for a raw customer enquiry."""
+
+    pk: int
+    msg: str

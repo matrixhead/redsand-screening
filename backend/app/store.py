@@ -55,6 +55,26 @@ def list_routes() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def list_field_reports(limit: int = 100) -> list[dict[str, Any]]:
+    """Raw field reports, newest first."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT id, driver_id, msg FROM field_reports ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_customer_enquiries(limit: int = 100) -> list[dict[str, Any]]:
+    """Raw customer enquiries, newest first."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT pk, msg FROM customer_enquiries ORDER BY pk DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_entry(entry_id: int) -> dict[str, Any] | None:
     with connection() as conn:
         row = conn.execute(

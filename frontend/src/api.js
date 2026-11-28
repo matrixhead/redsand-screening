@@ -12,6 +12,12 @@ async function request(path, options) {
 
 export const listEntries = (limit = 100) => request(`/api/entries?limit=${limit}`)
 
+export const listFieldReports = (limit = 100) =>
+  request(`/api/field-reports?limit=${limit}`)
+
+export const listCustomerEnquiries = (limit = 100) =>
+  request(`/api/customer-enquiries?limit=${limit}`)
+
 export const getEntry = (id) => request(`/api/entries/${id}`)
 
 export const getEntryDataSchema = () => request('/api/schema/entry-data')

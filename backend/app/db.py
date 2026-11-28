@@ -35,6 +35,19 @@ CREATE TABLE IF NOT EXISTS routes (
     city     TEXT NOT NULL,
     driver   TEXT NOT NULL
 );
+
+-- Raw reports as drivers send them in, before anyone sorts them out.
+CREATE TABLE IF NOT EXISTS field_reports (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    driver_id INTEGER NOT NULL,
+    msg       TEXT NOT NULL
+);
+
+-- Raw customer enquiries, exactly as they arrive.
+CREATE TABLE IF NOT EXISTS customer_enquiries (
+    pk  INTEGER PRIMARY KEY AUTOINCREMENT,
+    msg TEXT NOT NULL
+);
 """
 
 

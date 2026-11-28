@@ -1,6 +1,23 @@
 import { useEffect, useState } from 'react'
-import { createEntry, getEntryDataSchema, listEntries } from '../api'
+import {
+  createEntry,
+  getEntryDataSchema,
+  listCustomerEnquiries,
+  listEntries,
+  listFieldReports,
+} from '../api'
 import { kindValues, labelOf } from '../schema'
+
+function Feed({ title, loading, error, children }) {
+  return (
+    <section className="panel feed">
+      <h2>{title}</h2>
+      {loading && <p>Loading…</p>}
+      {error && <p role="alert">{error}</p>}
+      {!loading && !error && children}
+    </section>
+  )
+}
 
 export default function EntriesPage() {
   const [entries, setEntries] = useState([])
@@ -11,6 +28,10 @@ export default function EntriesPage() {
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  const [reports, setReports] = useState([])
+  const [enquiries, setEnquiries] = useState([])
+  const [feedsLoading, setFeedsLoading] = useState(true)
+  const [feedsError, setFeedsError] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -26,6 +47,20 @@ export default function EntriesPage() {
       .finally(() => {
         if (live) setLoading(false)
       })
+
+    Promise.all([listFieldReports(), listCustomerEnquiries()])
+      .then(([loadedReports, loadedEnquiries]) => {
+        if (!live) return
+        setReports(loadedReports)
+        setEnquiries(loadedEnquiries)
+      })
+      .catch(() => {
+        if (live) setFeedsError('Could not load the inbox.')
+      })
+      .finally(() => {
+        if (live) setFeedsLoading(false)
+      })
+
     return () => {
       live = false
     }
@@ -49,7 +84,7 @@ export default function EntriesPage() {
   }
 
   return (
-    <main>
+    <main className="home">
       <header className="bar">
         <h1>SwiftRoute Intake</h1>
         <div className="actions">
@@ -59,64 +94,105 @@ export default function EntriesPage() {
         </div>
       </header>
 
-      {kinds.length > 0 && (
-        <form className="panel quick" onSubmit={addQuickEntry}>
-          <label className="field" htmlFor="quick-note">
-            <span>Quick note</span>
-            <textarea
-              id="quick-note"
-              rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-          <label className="field" htmlFor="quick-kind">
-            <span>Kind</span>
-            <select
-              id="quick-kind"
-              value={quickKind}
-              onChange={(e) => setQuickKind(e.target.value)}
-              required
-            >
-              <option value="" disabled>
-                Choose…
-              </option>
-              {kinds.map((kind) => (
-                <option key={kind} value={kind}>
-                  {labelOf(kind)}
+      <section className="home-main">
+        {kinds.length > 0 && (
+          <form className="panel quick" onSubmit={addQuickEntry}>
+            <label className="field" htmlFor="quick-note">
+              <span>Quick note</span>
+              <textarea
+                id="quick-note"
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            <label className="field" htmlFor="quick-kind">
+              <span>Kind</span>
+              <select
+                id="quick-kind"
+                value={quickKind}
+                onChange={(e) => setQuickKind(e.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Choose…
                 </option>
+                {kinds.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {labelOf(kind)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="actions">
+              <button type="submit" disabled={saving || !note.trim() || !quickKind}>
+                {saving ? 'Adding…' : 'Add'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {saveError && <p role="alert">{saveError}</p>}
+
+        {loading && <p>Loading…</p>}
+        {error && <p role="alert">{error}</p>}
+
+        {!loading && !error && entries.length === 0 && <p>No entries yet.</p>}
+
+        {entries.length > 0 && (
+          <ul className="entries">
+            {entries.map((entry) => (
+              <li key={entry.id}>
+                <a href={`#/entries/${entry.id}`}>
+                  {entry.data?.kind && (
+                    <small>{labelOf(entry.data.kind)}</small>
+                  )}
+                  <span>{entry.data?.note || <em>No note</em>}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <aside className="home-side" aria-label="Incoming reports">
+        <Feed
+          title="Field reports"
+          loading={feedsLoading}
+          error={feedsError}
+        >
+          {reports.length === 0 ? (
+            <p>No reports yet.</p>
+          ) : (
+            <ul className="feed">
+              {reports.map((report) => (
+                <li key={report.id}>
+                  <small>Driver {report.driver_id}</small>
+                  <span>{report.msg}</span>
+                </li>
               ))}
-            </select>
-          </label>
-          <div className="actions">
-            <button type="submit" disabled={saving || !note.trim() || !quickKind}>
-              {saving ? 'Adding…' : 'Add'}
-            </button>
-          </div>
-        </form>
-      )}
+            </ul>
+          )}
+        </Feed>
 
-      {saveError && <p role="alert">{saveError}</p>}
-
-      {loading && <p>Loading…</p>}
-      {error && <p role="alert">{error}</p>}
-
-      {!loading && !error && entries.length === 0 && <p>No entries yet.</p>}
-
-      {entries.length > 0 && (
-        <ul className="entries">
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              <a href={`#/entries/${entry.id}`}>
-                {entry.data?.kind && (
-                  <small>{labelOf(entry.data.kind)}</small>
-                )}
-                <span>{entry.data?.note || <em>No note</em>}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+        <Feed
+          title="Customer enquiries"
+          loading={feedsLoading}
+          error={feedsError}
+        >
+          {enquiries.length === 0 ? (
+            <p>No enquiries yet.</p>
+          ) : (
+            <ul className="feed">
+              {enquiries.map((enquiry) => (
+                <li key={enquiry.pk}>
+                  <span>{enquiry.msg}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Feed>
+      </aside>
     </main>
   )
 }

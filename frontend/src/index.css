@@ -159,3 +159,106 @@ legend {
   text-transform: uppercase;
   color: #7b8794;
 }
+
+/* The home screen pairs the intake list with the incoming inbox.
+   The page itself never scrolls: each column scrolls on its own. */
+main.home {
+  box-sizing: border-box;
+  height: 100svh;
+  max-width: 64rem;
+  overflow: hidden;
+  padding-bottom: 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: stretch;
+  column-gap: 2.5rem;
+}
+
+main.home > .bar {
+  grid-column: 1 / -1;
+}
+
+.home-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.home-main .entries {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding-right: 0.25rem;
+  overflow-y: auto;
+}
+
+.home-side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.feed h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #52606d;
+}
+
+.feed ul {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.25rem 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.feed li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eef0f2;
+}
+
+.feed li small {
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7b8794;
+}
+
+@media (max-width: 760px) {
+  main.home {
+    height: auto;
+    overflow: visible;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .home-main,
+  .home-side,
+  .home-main .entries,
+  .feed ul {
+    overflow: visible;
+  }
+
+  .home-side {
+    grid-template-rows: auto auto;
+  }
+}

@@ -46,6 +46,31 @@ SEED_ROUTES = (
     ("R-05", "York", "Liam Brennan"),
 )
 
+# Raw driver reports, as they come in over the radio or by text.
+# The driver ids are the five Driver rows in SEED_EMPLOYEES.
+SEED_FIELD_REPORTS = (
+    (1, "Delivery 4412 done, signed for by the receptionist."),
+    (2, "Delivery 4413 failed, nobody at 8 Chapel Street. Card left."),
+    (3, "5521 delivered to the back door as agreed."),
+    (1, "On my way to 6677, running about twenty minutes late."),
+    (4, "Van has a flat, waiting on the fitter at the Hull depot."),
+    (2, "4413 retry done, parcel handed over."),
+    (5, "7788 done, left with the neighbour at number 14."),
+    (3, "Traffic on the A63, route 03 behind by half an hour."),
+)
+
+# Raw customer enquiries, worded the way people actually write them.
+SEED_CUSTOMER_ENQUIRIES = (
+    ("Where is my delivery 5521? It was due on Sunday and I still have nothing.",),
+    ("Please can delivery 4412 come after 5pm, I am at work all day.",),
+    ("My parcel was meant for 41 Beech Avenue but the driver went next door.",),
+    ("Can you tell me what time delivery 7788 is due today?",),
+    ("I want to move my delivery 6677 to next Monday instead.",),
+    ("The driver left a card but there is no number on it. What now?",),
+    ("Is it possible to add a second box to my order for 3310?",),
+    ("Nobody has called me back about the damaged item from delivery 4413.",),
+)
+
 
 def seed_all(conn: sqlite3.Connection) -> None:
     """Fill whichever reference tables are still empty."""
@@ -64,6 +89,16 @@ def seed_all(conn: sqlite3.Connection) -> None:
             "INSERT INTO routes (route_id, city, driver) VALUES (?, ?, ?)",
             SEED_ROUTES,
         )
+    if conn.execute("SELECT 1 FROM field_reports LIMIT 1").fetchone() is None:
+        conn.executemany(
+            "INSERT INTO field_reports (driver_id, msg) VALUES (?, ?)",
+            SEED_FIELD_REPORTS,
+        )
+    if conn.execute("SELECT 1 FROM customer_enquiries LIMIT 1").fetchone() is None:
+        conn.executemany(
+            "INSERT INTO customer_enquiries (msg) VALUES (?)",
+            SEED_CUSTOMER_ENQUIRIES,
+        )
 
 
 def main() -> None:
@@ -72,7 +107,13 @@ def main() -> None:
 
     init_db()
     with connection() as conn:
-        for table in ("deliveries", "employees", "routes"):
+        for table in (
+            "deliveries",
+            "employees",
+            "routes",
+            "field_reports",
+            "customer_enquiries",
+        ):
             count = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
             print(f"{table}: {count} rows")
 

@@ -7,12 +7,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, store
 from .models import (
+    CustomerEnquiry,
     Delivery,
     Employee,
     Entry,
     EntryCreate,
     EntryData,
     EntryUpdate,
+    FieldReport,
     PrefillNote,
     Route,
 )
@@ -75,6 +77,20 @@ def list_employees() -> list[Employee]:
 def list_routes() -> list[Route]:
     """The run list the office already holds. Read-only for now."""
     return [Route(**row) for row in store.list_routes()]
+
+
+@app.get("/api/field-reports", response_model=list[FieldReport])
+def list_field_reports(limit: int = Query(100, ge=1, le=500)) -> list[FieldReport]:
+    """Raw driver reports, newest first. Read-only for now."""
+    return [FieldReport(**row) for row in store.list_field_reports(limit)]
+
+
+@app.get("/api/customer-enquiries", response_model=list[CustomerEnquiry])
+def list_customer_enquiries(
+    limit: int = Query(100, ge=1, le=500),
+) -> list[CustomerEnquiry]:
+    """Raw customer enquiries, newest first. Read-only for now."""
+    return [CustomerEnquiry(**row) for row in store.list_customer_enquiries(limit)]
 
 
 @app.get("/api/entries/{entry_id}", response_model=Entry)
