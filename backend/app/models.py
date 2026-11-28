@@ -89,7 +89,7 @@ class UnsuccessfulDelivery(_Strict):
 
 
 class FieldUpdate(_Strict):
-    """Use when a driver reports on a job that is out for delivery."""
+    """Use for anything a driver reports on the road, including failed attempts."""
 
     kind: ReportKind | None = None
     """Which report this is. Leave empty until the note makes it clear."""
@@ -127,7 +127,7 @@ class RescheduleRequest(_Strict):
 
 
 class CustomerTicket(_Strict):
-    """Use when a customer contacts the office."""
+    """Use when a customer asks about their parcel."""
 
     kind: TicketKind | None = None
     """Which report this is. Leave empty for any other enquiry."""
@@ -136,7 +136,9 @@ class CustomerTicket(_Strict):
     """What the customer is asking about, in their own words. Not a summary."""
 
     delivery_delayed: DeliveryDelayed | None = None
-    """Use when the customer says a delivery is late or has not arrived when expected."""
+    # No field docstring: the record's own heading above says when it applies,
+    # and the two records read better with unlike shapes than two parallel
+    # "Use when..." lines, which the assistant stops telling apart.
 
     reschedule_request: RescheduleRequest | None = None
     """Use when the customer asks for a delivery to move to another time or place."""

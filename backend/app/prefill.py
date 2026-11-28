@@ -16,9 +16,12 @@ A note is read one choice at a time, because a small model does one thing
 better than several. At every level where records are alternatives, it is
 asked a single question -- which of these is the note about? -- and answered
 with one name. The hints beside each name are what makes that answerable: a
-bare label says little, while its description says when it applies. Then only
-the chosen record's fields are offered, so there is nothing else to fill by
-mistake. Offered every record at once, it fills the first and ignores the
+bare label says little, while its description says when it applies. What the
+hint says matters less than its shape, though: two hints that open the same
+way ("Use when the customer...") are read as one choice, and swapping their
+wording changes no answers, while hints of unlike shapes are told apart. Then
+only the chosen record's fields are offered, so there is nothing else to fill
+by mistake. Offered every record at once, it fills the first and ignores the
 rest; the answer is right there in the list, so it stops reading. Short calls
 beat one that has to choose and extract at the same time.
 
@@ -235,8 +238,12 @@ def _chat(schema: dict[str, Any]):
 def _stated(value: Any, note: str) -> Any:
     """Keep only what the note actually says; drop the rest.
 
-    A literal match passes; otherwise half of the value's words must appear in
-    the note, which lets a fair paraphrase through but not an invented id.
+    A literal match passes; otherwise every content word of the value must
+    appear in the note. Half of them was enough to let a value the note never
+    states through: a note about a delivery that was delivered came back with
+    `promised_time: "Delivered on time"`, whose two words each occur in the
+    note without the note ever promising a time. Leaving the field empty is
+    the better failure.
     """
     if isinstance(value, dict):
         kept = {key: _stated(item, note) for key, item in value.items()}
@@ -246,7 +253,7 @@ def _stated(value: Any, note: str) -> Any:
         if text and text in note:
             return value
         words = [word for word in re.findall(r"[a-z0-9]+", text) if len(word) > 2]
-        if words and sum(word in note for word in words) / len(words) >= 0.5:
+        if words and all(word in note for word in words):
             return value
         return None
     return value
