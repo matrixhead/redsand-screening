@@ -4,13 +4,15 @@
 record is declared, and what writes are validated against. Everything an
 operator saves lives in it, including the free-text `note`, so a row is just
 an id plus this record. Reads never come through it (see `Entry`), so older
-rows always still list.
+rows always still list. `created_at` is the one field the server owns: it is
+stamped on write and preserved on edit, and the assistant never sees it.
 
 Nesting, one level at a time:
 
     EntryData
       note: str
       kind: "field_update" | "delivery_completed" | "customer_ticket" | "unstructured"
+      created_at: str
       delivery_completed: DeliveryCompleted
       field_update: FieldUpdate
         unsuccessful_delivery: UnsuccessfulDelivery
@@ -95,6 +97,11 @@ class EntryData(_Record):
 
     note: str | None = None
     """The dispatcher's own note. Never filled by the assistant."""
+
+    created_at: str | None = Field(
+        default=None, json_schema_extra={"readOnly": True}
+    )
+    """When the entry was first saved, ISO 8601 UTC. Set by the server, never edited."""
 
     # Branch order is also the assistant's preference: offered several, it fills
     # the first. Keep the common report first.

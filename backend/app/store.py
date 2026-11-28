@@ -1,11 +1,17 @@
 """Data access for entries. All SQL lives here; routes stay declarative."""
 
 import json
+from datetime import datetime, timezone
 from typing import Any
 
 from .db import connection
 
 _COLUMNS = "id, data"
+
+
+def _now() -> str:
+    """The creation stamp: UTC, second precision, sortable as text."""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _row_to_entry(row) -> dict[str, Any]:
@@ -29,6 +35,8 @@ def get_entry(entry_id: int) -> dict[str, Any] | None:
 
 
 def create_entry(data: dict[str, Any]) -> dict[str, Any]:
+    # The stamp is the server's, whatever the caller sent.
+    data = {**data, "created_at": _now()}
     with connection() as conn:
         cursor = conn.execute(
             "INSERT INTO entries (data) VALUES (?)", (json.dumps(data),)
@@ -43,6 +51,17 @@ def update_entry(entry_id: int, data: dict[str, Any] | None) -> dict[str, Any] |
     """Replace the record. Returns None when the entry does not exist."""
     if data is not None:
         with connection() as conn:
+            # `data` is replaced wholesale, so the first stamp is carried over.
+            # A row saved before stamps existed stays without one.
+            row = conn.execute(
+                "SELECT data FROM entries WHERE id = ?", (entry_id,)
+            ).fetchone()
+            data = {**data}
+            stamp = json.loads(row["data"]).get("created_at") if row else None
+            if stamp:
+                data["created_at"] = stamp
+            else:
+                data.pop("created_at", None)
             conn.execute(
                 "UPDATE entries SET data = ? WHERE id = ?",
                 (json.dumps(data), entry_id),

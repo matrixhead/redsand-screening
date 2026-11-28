@@ -14,8 +14,9 @@ another shape.
 
 Two things are deliberately not left to the model. It is never asked for
 `kind` — the branch that carries data names it, so a small model only has to
-extract, not classify. And a value is only kept when the note itself says it,
-so a note that states nothing yields nothing.
+extract, not classify. Nor is it told about fields the server owns, such as the
+creation time. And a value is only kept when the note itself says it, so a note
+that states nothing yields nothing.
 """
 
 import copy
@@ -36,18 +37,19 @@ MODEL = os.environ.get("LLAMA_MODEL", "local")
 TIMEOUT = 6  # seconds; past this the operator is already faster alone
 MAX_TOKENS = 160
 
-BRANCHES = [name for name in EntryData.model_fields if name not in ("note", "kind")]
-
-
 def _proposal_schema() -> dict[str, Any]:
-    """The entry schema as the assistant sees it: no `kind`, no `note`.
+    """The entry schema as the assistant sees it: no `kind`, `note`, or server fields.
 
-    `kind` is derived afterwards from the branch that carries data, and the
-    note is the operator's own text, so neither belongs in the grammar.
+    `kind` is derived afterwards from the branch that carries data, the note is
+    the operator's own text, and read-only fields are set by the server, so none
+    of them belongs in the grammar.
     """
     schema = copy.deepcopy(EntryData.model_json_schema())
-    schema.get("properties", {}).pop("kind", None)
-    schema.get("properties", {}).pop("note", None)
+    properties = schema.get("properties", {})
+    properties.pop("kind", None)
+    properties.pop("note", None)
+    for name in [name for name, field in properties.items() if field.get("readOnly")]:
+        properties.pop(name)
     for definition in schema.get("$defs", {}).values():
         definition.get("properties", {}).pop("kind", None)
     return schema
@@ -83,6 +85,7 @@ def _guide(node: dict[str, Any], root: dict[str, Any], prefix: str = "") -> list
 
 
 _SCHEMA = _proposal_schema()
+BRANCHES = list(_SCHEMA.get("properties") or {})
 
 SYSTEM = (
     "Turn a note into a record.\n"

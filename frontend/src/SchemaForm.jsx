@@ -21,6 +21,8 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
     if (depth === 0 && key === 'note') return null
 
     const resolved = unwrap(field, root)
+    // Fields the server owns, like the creation time, are never edited here.
+    if (field.readOnly || resolved.readOnly) return null
     // Only the branch matching the chosen kind is shown.
     if (depth === 0 && kinds.includes(key) && value.kind !== key) return null
 
@@ -153,6 +155,10 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
 
   return (
     <form className="panel" onSubmit={submit}>
+      {values.created_at && (
+        <p className="hint">Created {new Date(values.created_at).toLocaleString()}</p>
+      )}
+
       <label className="field" htmlFor="note">
         <span>Note</span>
         <textarea
