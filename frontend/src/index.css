@@ -159,24 +159,3 @@ legend {
   text-transform: uppercase;
   color: #7b8794;
 }
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.table th,
-.table td {
-  padding: 0.5rem 0.4rem;
-  border-bottom: 1px solid #eef0f2;
-  text-align: left;
-  vertical-align: top;
-}
-
-.table th {
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #7b8794;
-}

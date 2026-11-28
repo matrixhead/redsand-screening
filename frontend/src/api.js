@@ -12,8 +12,6 @@ async function request(path, options) {
 
 export const listEntries = (limit = 100) => request(`/api/entries?limit=${limit}`)
 
-export const listDeliveries = () => request('/api/deliveries')
-
 export const getEntry = (id) => request(`/api/entries/${id}`)
 
 export const getEntryDataSchema = () => request('/api/schema/entry-data')

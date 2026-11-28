@@ -53,9 +53,6 @@ export default function EntriesPage() {
       <header className="bar">
         <h1>SwiftRoute Intake</h1>
         <div className="actions">
-          <a className="button ghost" href="#/deliveries">
-            Deliveries
-          </a>
           <a className="button" href="#/new">
             New entry
           </a>
