@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { prefillNote } from './api'
 import { fillBlanks, initialValues, isOptional, kindValues, labelOf, toPayload, unwrap } from './schema'
 
@@ -26,6 +26,8 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
     const id = `${depth}-${key}`
     const label = labelOf(key, field, resolved)
     const set = (next) => onChange({ ...value, [key]: next })
+    // Fields are required once their kind is chosen, unless the model opts out.
+    const optional = isOptional(field, root)
 
     if (resolved.properties) {
       return (
@@ -46,9 +48,6 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
     if (resolved.enum) {
       // Editing a row saved before the current enum leaves nothing selected.
       const chosen = resolved.enum.includes(value[key]) ? value[key] : ''
-      // An optional enum can be cleared back to no choice; a required one
-      // starts on the placeholder until answered.
-      const optional = isOptional(field, root)
 
       return (
         <label key={key} className="field" htmlFor={id}>
@@ -90,6 +89,7 @@ function Fields({ node, root, value, onChange, depth = 0 }) {
           id={id}
           type={numeric ? 'number' : 'text'}
           value={value[key] ?? ''}
+          required={!optional}
           placeholder={resolved.description ?? ''}
           onChange={(e) =>
             set(numeric && e.target.value !== '' ? Number(e.target.value) : e.target.value)
@@ -107,6 +107,11 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
   )
   const [suggesting, setSuggesting] = useState(false)
   const [suggestion, setSuggestion] = useState(null)
+  // The latest values, for when the assistant answers after the operator typed.
+  const latest = useRef(values)
+  useEffect(() => {
+    latest.current = values
+  }, [values])
 
   function suggest() {
     setSuggesting(true)
@@ -121,9 +126,12 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
           return
         }
 
+        // Read against the newest values: the operator may have typed since.
+        const current = latest.current
+
         // A branch the chosen kind hides would fill values nobody can see.
         const branch = keys.find((key) => data[key] && typeof data[key] === 'object')
-        if (branch && values.kind && values.kind !== branch) {
+        if (branch && current.kind && current.kind !== branch) {
           setSuggestion(`That reads like ${labelOf(branch)}. Change the kind to fill it in.`)
           return
         }
@@ -131,20 +139,19 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
         // The same applies one level down, to the record inside the kind.
         const proposed = branch ? data[branch] : null
         const nested = proposed?.kind
-        const chosen = branch ? values[branch]?.kind : ''
+        const chosen = branch ? current[branch]?.kind : ''
         if (nested && chosen && nested !== chosen) {
           setSuggestion(`That reads like ${labelOf(nested)}. Change the kind to fill it in.`)
           return
         }
 
-        setValues((current) => {
-          // Re-read the kinds: they may have changed while the assistant was reading.
-          if (branch && current.kind && current.kind !== branch) return current
-          if (nested && branch && current[branch]?.kind && current[branch].kind !== nested) {
-            return current
-          }
-          return fillBlanks(current, data)
-        })
+        // Fields the operator already filled keep their value.
+        const merged = fillBlanks(current, data)
+        if (!merged.changed) {
+          setSuggestion('Nothing new to fill in. Check before saving.')
+          return
+        }
+        setValues(merged.values)
         setSuggestion('Filled in the blanks. Check before saving.')
       })
       .catch(() => setSuggestion('Assistant unavailable. Fill it in yourself.'))

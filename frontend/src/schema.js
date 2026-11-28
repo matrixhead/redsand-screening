@@ -30,11 +30,11 @@ export function kindValues(node) {
   return kind ? (unwrap(kind, node).enum ?? []) : []
 }
 
-// A field that may be null can be left unanswered.
+// Once a kind is chosen, its fields must be answered. The model relaxes one by
+// adding `json_schema_extra={"optional": True}`, which reaches the schema as
+// `optional: true`.
 export function isOptional(schema, root) {
-  const node = resolve(schema, root)
-  const options = node.anyOf ?? node.oneOf
-  return Array.isArray(options) && options.some((option) => option.type === 'null')
+  return resolve(schema, root).optional === true || unwrap(schema, root).optional === true
 }
 
 // Starting state for the form: one entry per field the schema declares, seeded
@@ -115,20 +115,35 @@ function keepChosen(value, node, root) {
   return kept
 }
 
-// Only blanks are filled: anything the operator typed or picked wins.
+// An unset field, or one the operator has left blank. `false` and `0` are
+// answers, not blanks.
+function isBlank(value) {
+  if (value === null || value === undefined) return true
+  return typeof value === 'string' && value.trim() === ''
+}
+
+// Only blanks are filled: anything the operator typed or picked wins. Reports
+// whether a value was actually added, so the form can say so honestly.
 export function fillBlanks(values, proposed) {
+  let changed = false
   const next = { ...values }
   for (const [key, value] of Object.entries(proposed ?? {})) {
+    if (value === null || value === undefined) continue
     const current = next[key]
-    if (value && typeof value === 'object') {
+    if (typeof value === 'object') {
       if (current && typeof current === 'object') {
-        next[key] = fillBlanks(current, value)
+        const merged = fillBlanks(current, value)
+        if (merged.changed) {
+          next[key] = merged.values
+          changed = true
+        }
       }
-    } else if (current === '' || current === null || current === undefined) {
+    } else if (isBlank(current)) {
       next[key] = value
+      changed = true
     }
   }
-  return next
+  return { values: next, changed }
 }
 
 export function labelOf(key, ...nodes) {

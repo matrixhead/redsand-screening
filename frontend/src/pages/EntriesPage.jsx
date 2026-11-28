@@ -29,6 +29,7 @@ export default function EntriesPage() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [kinds, setKinds] = useState([])
+  const [kindLabel, setKindLabel] = useState('Entry type')
   const [quickKind, setQuickKind] = useState('')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
@@ -45,6 +46,8 @@ export default function EntriesPage() {
         if (!live) return
         setEntries(loadedEntries)
         setKinds(kindValues(schema))
+        // The schema names the field, so the label here cannot drift from it.
+        setKindLabel(labelOf('kind', schema.properties?.kind))
       })
       .catch(() => {
         if (live) setError('Could not reach the server.')
@@ -121,7 +124,7 @@ export default function EntriesPage() {
               />
             </label>
             <label className="field" htmlFor="quick-kind">
-              <span>Kind</span>
+              <span>{kindLabel}</span>
               <select
                 id="quick-kind"
                 value={quickKind}

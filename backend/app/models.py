@@ -34,10 +34,11 @@ data, never to mirror a `kind` value.
 
 Growing this: add a model, add an optional field to the kind that owns it, and
 name it in that kind's variant literal. A new top-level kind also needs `"name"`
-in `Kind` and one optional field on `EntryData` named after it. Every field is
-optional because operators save partial forms and the prefill assistant is
-allowed to leave gaps; unknown keys are rejected so typos surface instead of
-being stored.
+in `Kind` and one optional field on `EntryData` named after it. Fields stay
+nullable in the payload so partial saves and older rows still load; the form
+requires every field of a chosen kind, unless the field relaxes that with
+`json_schema_extra={"optional": True}`. Unknown keys are rejected so typos
+surface instead of being stored.
 """
 
 from typing import Any, Literal
@@ -93,7 +94,7 @@ class FieldUpdate(_Strict):
     driver: str | None = None
     """The driver who filed the report, picked from the staff list."""
 
-    kind: ReportKind | None = None
+    kind: ReportKind | None = Field(default=None, title="Report type")
     """Which report this is. Leave empty until the note makes it clear."""
 
     # The common report leads: offered several records, the assistant fills the
@@ -128,7 +129,7 @@ class RescheduleRequest(_Strict):
 class CustomerTicket(_Strict):
     """Use when a customer asks about their parcel."""
 
-    kind: TicketKind | None = None
+    kind: TicketKind | None = Field(default=None, title="Enquiry type")
     """Which report this is. Leave empty for any other enquiry."""
 
     delivery_delayed: DeliveryDelayed | None = None
@@ -144,7 +145,7 @@ class EntryData(_Strict):
     """The record saved with an entry: a kind, the operator's note, and the
     fields that kind owns."""
 
-    kind: Kind
+    kind: Kind = Field(title="Entry type")
     """Which kind of record this is: a driver report or a customer ticket."""
 
     note: str | None = None
