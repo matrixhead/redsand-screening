@@ -89,8 +89,11 @@ export default function EntriesPage() {
   }
 
   // Hand the raw item to the entry form. Nothing is saved or deleted here.
-  function openInForm(kind, note, source, id) {
-    sessionStorage.setItem(SEED_KEY, JSON.stringify({ kind, note, source, id }))
+  function openInForm(kind, note, source, id, driverId = null) {
+    sessionStorage.setItem(
+      SEED_KEY,
+      JSON.stringify({ kind, note, source, id, driverId }),
+    )
     navigate('/new')
   }
 
@@ -179,7 +182,13 @@ export default function EntriesPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      openInForm('field_update', report.msg, 'report', report.id)
+                      openInForm(
+                        'field_update',
+                        report.msg,
+                        'report',
+                        report.id,
+                        report.driver_id,
+                      )
                     }
                   >
                     Make entry

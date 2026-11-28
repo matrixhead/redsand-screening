@@ -90,6 +90,9 @@ class UnsuccessfulDelivery(_Strict):
 class FieldUpdate(_Strict):
     """Use for anything a driver reports on the road, including failed attempts."""
 
+    driver: str | None = None
+    """The driver who filed the report, picked from the staff list."""
+
     kind: ReportKind | None = None
     """Which report this is. Leave empty until the note makes it clear."""
 

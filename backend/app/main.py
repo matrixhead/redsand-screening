@@ -18,12 +18,14 @@ from .models import (
     PrefillNote,
     Route,
 )
-from .prefill import prefill, warmup
+from .prefill import configure, prefill, warmup
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init_db()
+    # The form only accepts these names, so the assistant only answers with them.
+    configure({"driver": store.list_driver_ids()})
     # Compile the schema into a grammar now, not on the operator's first click.
     threading.Thread(target=warmup, daemon=True).start()
     yield
@@ -46,8 +48,19 @@ def health() -> dict[str, str]:
 
 @app.get("/api/schema/entry-data")
 def entry_data_schema() -> dict[str, Any]:
-    """JSON Schema for the `data` field, generated from EntryData."""
-    return EntryData.model_json_schema()
+    """JSON Schema for the `data` field, generated from EntryData.
+
+    The driver field is a fixed list in the UI, so the schema carries the
+    drivers, labelled "Driver 3" and so on, as its enum.
+    """
+    schema = EntryData.model_json_schema()
+    field_update = schema.get("$defs", {}).get("FieldUpdate") or {}
+    driver = (field_update.get("properties") or {}).get("driver")
+    if driver is not None:
+        driver.pop("anyOf", None)
+        driver["type"] = "string"
+        driver["enum"] = store.list_driver_ids()
+    return schema
 
 
 @app.post("/api/prefill")

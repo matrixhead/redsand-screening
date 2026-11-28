@@ -165,6 +165,47 @@ def _records(
 _SCHEMA = _proposal_schema()
 BRANCHES = list(_SCHEMA.get("properties") or {})
 
+# Values the form fixes, gathered from `configure`. A proposal that lands on
+# one of these is only kept when the note says it literally.
+_FIXED: set[str] = set()
+
+
+def configure(choices: dict[str, list[str]]) -> None:
+    """Pin some fields to the values the operator can pick.
+
+    The API layer supplies them -- the drivers on the staff list, say -- so the
+    grammar cannot answer with a value the form would refuse to show. A field
+    with fixed choices is moved last in its record, where the model fills it
+    after the note's own details, not instead of them. Call before `warmup` so
+    the grammar is compiled once, with them in place.
+    """
+    global _SCHEMA, BRANCHES, _FIXED
+    schema = _proposal_schema()
+    for node in (schema, *schema.get("$defs", {}).values()):
+        for name, values in choices.items():
+            properties = node.get("properties") or {}
+            field = properties.get(name)
+            if field is None:
+                continue
+            target = next(
+                (
+                    option
+                    for option in field.get("anyOf") or ()
+                    if option.get("type") != "null"
+                ),
+                field,
+            )
+            target["type"] = "string"
+            target["enum"] = list(values)
+            # Last, so the note's own details are read before this pick.
+            node["properties"] = {
+                **{key: item for key, item in properties.items() if key != name},
+                name: field,
+            }
+    _SCHEMA = schema
+    BRANCHES = list(schema.get("properties") or {})
+    _FIXED = {value for values in choices.values() for value in values}
+
 HEAD = (
     "Turn a note into a record.\n"
     "Use only these fields. Omit anything the note does not state. "
@@ -249,6 +290,10 @@ def _stated(value: Any, note: str) -> Any:
         kept = {key: _stated(item, note) for key, item in value.items()}
         return {key: item for key, item in kept.items() if item not in (None, {}, "")}
     if isinstance(value, str):
+        # A fixed choice is only there when the note itself says it: the form
+        # list makes "Driver 5" a valid answer, not a stated one.
+        if value in _FIXED:
+            return value if value.lower() in note else None
         text = " ".join(value.lower().split())
         if text and text in note:
             return value

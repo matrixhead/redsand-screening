@@ -100,7 +100,18 @@ export default function EntryFormPage({ entryId }) {
           schema={schema}
           entry={
             entry ??
-            (seed ? { data: { kind: seed.kind, note: seed.note } } : null)
+            (seed
+              ? {
+                  data: {
+                    kind: seed.kind,
+                    note: seed.note,
+                    // A raw report already knows which driver filed it.
+                    ...(seed.source === 'report' && seed.driverId
+                      ? { field_update: { driver: `Driver ${seed.driverId}` } }
+                      : {}),
+                  },
+                }
+              : null)
           }
           saving={saving}
           error={saveError}

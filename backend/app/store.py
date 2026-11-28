@@ -55,6 +55,15 @@ def list_routes() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def list_driver_ids() -> list[str]:
+    """The drivers as they read in the form, e.g. "Driver 1"."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT id FROM employees WHERE designation = 'Driver' ORDER BY id"
+        ).fetchall()
+    return [f"Driver {row['id']}" for row in rows]
+
+
 def list_field_reports(limit: int = 100) -> list[dict[str, Any]]:
     """Raw field reports, newest first."""
     with connection() as conn:
