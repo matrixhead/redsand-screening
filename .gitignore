@@ -4,3 +4,8 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+backend/ai/bin/
+backend/ai/models/
+.playwright-mcp/
+test-results/
+playwright-report/

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { initialValues, kindValues, labelOf, toPayload, unwrap } from './schema'
+import { prefillNote } from './api'
+import { fillBlanks, initialValues, kindValues, labelOf, toPayload, unwrap } from './schema'
 
 const NUMERIC = ['number', 'integer']
 
@@ -110,6 +111,40 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
   const [values, setValues] = useState(() =>
     initialValues(schema, schema, 0, entry?.data ?? {}),
   )
+  const [suggesting, setSuggesting] = useState(false)
+  const [suggestion, setSuggestion] = useState(null)
+
+  function suggest() {
+    setSuggesting(true)
+    setSuggestion(null)
+    prefillNote(values.note ?? '')
+      .then(({ data }) => {
+        const keys = Object.keys(data ?? {})
+        if (keys.length === 0) {
+          setSuggestion('No suggestions.')
+          return
+        }
+
+        // "No kind" is the absence of a choice, so the assistant may make one.
+        const kind = values.kind === NO_KIND ? '' : values.kind
+        // A branch the chosen kind hides would fill values nobody can see.
+        const branch = keys.find((key) => data[key] && typeof data[key] === 'object')
+        if (branch && kind && kind !== branch) {
+          setSuggestion(`That reads like ${labelOf(branch)}. Change Kind to fill it in.`)
+          return
+        }
+
+        setValues((current) => {
+          // Re-read the kind: it may have changed while the assistant was reading.
+          const currentKind = current.kind === NO_KIND ? '' : current.kind
+          if (branch && currentKind && currentKind !== branch) return current
+          return fillBlanks({ ...current, kind: currentKind }, data)
+        })
+        setSuggestion('Filled in the blanks. Check before saving.')
+      })
+      .catch(() => setSuggestion('Assistant unavailable. Fill it in yourself.'))
+      .finally(() => setSuggesting(false))
+  }
 
   function submit(event) {
     event.preventDefault()
@@ -128,6 +163,17 @@ export default function SchemaForm({ schema, entry, saving, error, onSubmit, onC
         />
       </label>
 
+      <div className="actions">
+        <button
+          type="button"
+          className="ghost"
+          onClick={suggest}
+          disabled={suggesting || !values.note?.trim()}
+        >
+          {suggesting ? 'Reading…' : 'Suggest fields'}
+        </button>
+        {suggestion && <p className="hint">{suggestion}</p>}
+      </div>
       <Fields node={schema} root={schema} value={values} onChange={setValues} />
 
       {error && <p role="alert">{error}</p>}

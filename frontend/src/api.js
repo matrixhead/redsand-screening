@@ -16,6 +16,14 @@ export const getEntry = (id) => request(`/api/entries/${id}`)
 
 export const getEntryDataSchema = () => request('/api/schema/entry-data')
 
+// A proposal, not a write. Returns `{data: {}}` when the assistant is unavailable.
+export const prefillNote = (note) =>
+  request('/api/prefill', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ note }),
+  })
+
 export const createEntry = (entry) =>
   request('/api/entries', {
     method: 'POST',

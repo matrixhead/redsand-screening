@@ -40,9 +40,11 @@ export function initialValues(node, root, depth = 0, seed = {}) {
     const saved = seed?.[key]
     const resolved = unwrap(field, root)
     if (resolved.enum) {
+      // A new entry starts with no choice made, which is the leading empty
+      // option. Prefill can then fill a kind without overwriting a real pick.
       values[key] = resolved.enum.includes(saved)
         ? saved
-        : (resolved.default ?? resolved.enum[0])
+        : (resolved.default ?? '')
     } else if (resolved.properties) {
       values[key] = initialValues(field, root, depth + 1, saved)
     } else if (resolved.type === 'boolean') {
@@ -87,6 +89,22 @@ export function toPayload(values, root) {
     if (branch !== data.kind) delete data[branch]
   }
   return data
+}
+
+// Only blanks are filled: anything the operator typed or picked wins.
+export function fillBlanks(values, proposed) {
+  const next = { ...values }
+  for (const [key, value] of Object.entries(proposed ?? {})) {
+    const current = next[key]
+    if (value && typeof value === 'object') {
+      if (current && typeof current === 'object') {
+        next[key] = fillBlanks(current, value)
+      }
+    } else if (current === '' || current === null || current === undefined) {
+      next[key] = value
+    }
+  }
+  return next
 }
 
 export function labelOf(key, ...nodes) {

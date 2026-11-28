@@ -4,7 +4,8 @@ from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, store
-from .models import Entry, EntryCreate, EntryData, EntryUpdate
+from .models import Entry, EntryCreate, EntryData, EntryUpdate, PrefillNote
+from .prefill import prefill
 
 
 @asynccontextmanager
@@ -32,6 +33,12 @@ def health() -> dict[str, str]:
 def entry_data_schema() -> dict:
     """JSON Schema for the `data` field, generated from EntryData."""
     return EntryData.model_json_schema()
+
+
+@app.post("/api/prefill")
+def prefill_note(payload: PrefillNote) -> dict:
+    """Propose `data` values for a note. A proposal only: nothing is saved."""
+    return {"data": prefill(payload.note)}
 
 
 @app.get("/api/entries", response_model=list[Entry])

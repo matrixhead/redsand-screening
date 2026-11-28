@@ -91,6 +91,12 @@ class EntryUpdate(_Strict):
     data: EntryData | None = None
 
 
+class PrefillNote(_Strict):
+    """POST /api/prefill body. A note to read, nothing else."""
+
+    note: str
+
+
 # --- Response models --------------------------------------------------------
 
 

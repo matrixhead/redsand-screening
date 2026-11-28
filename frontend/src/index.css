@@ -120,6 +120,13 @@ legend {
   gap: 0.5rem;
 }
 
+.hint {
+  margin: 0;
+  align-self: center;
+  font-size: 0.8rem;
+  color: #52606d;
+}
+
 .entries {
   display: grid;
   gap: 0.5rem;
