@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { prefillNote } from './api'
-import { stepsFor } from './formSteps'
+import { pageCountFor } from './formSteps'
 import { fillBlanks, initialValues, isOptional, kindValues, labelOf, toPayload, unwrap } from './schema'
 
 const NUMERIC = ['number', 'integer']
@@ -118,6 +118,8 @@ export default function SchemaForm({
   onSubmit,
   onCancel,
   readOnly = false,
+  pageContent = null,
+  onStepChange = null,
 }) {
   const kinds = kindValues(schema)
   const [values, setValues] = useState(() =>
@@ -133,12 +135,17 @@ export default function SchemaForm({
 
   // A page plan only applies to a few kinds, and never to a processed entry.
   // `step` is clamped so a plan that disappears drops back to page one.
-  const steps = readOnly ? null : stepsFor(values)
+  const pages = readOnly ? null : pageCountFor(values)
   const [step, setStep] = useState(0)
-  const lastStep = steps ? steps.length - 1 : 0
+  const lastStep = pages ? pages - 1 : 0
   const active = Math.min(step, lastStep)
-  const firstPage = !steps || active === 0
-  const lastPage = !steps || active === lastStep
+  const firstPage = !pages || active === 0
+  const lastPage = !pages || active === lastStep
+
+  // The page heading follows the step: page two is the action.
+  useEffect(() => {
+    onStepChange?.(active > 0)
+  }, [active, onStepChange])
 
   function suggest() {
     setSuggesting(true)
@@ -204,12 +211,6 @@ export default function SchemaForm({
 
       {readOnly && <p className="hint">Processed. This entry cannot be edited.</p>}
 
-      {steps && (
-        <p className="hint">
-          Step {active + 1} of {steps.length} · {steps[active]}
-        </p>
-      )}
-
       {firstPage && (
         <label className="field" htmlFor="note">
           <span>Note</span>
@@ -245,6 +246,7 @@ export default function SchemaForm({
           readOnly={readOnly}
         />
       )}
+      {!firstPage && pageContent?.(values)}
 
       {error && <p role="alert">{error}</p>}
 
@@ -254,7 +256,7 @@ export default function SchemaForm({
             {lastPage ? (saving ? 'Processing…' : 'Process') : 'Next'}
           </button>
         )}
-        {!readOnly && steps && active > 0 && (
+        {!readOnly && pages && active > 0 && (
           <button
             type="button"
             className="ghost"

@@ -48,7 +48,6 @@ surface instead of being stored.
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-
 # --- Types ------------------------------------------------------------------
 
 Kind = Literal["field_update", "customer_ticket"]
@@ -219,6 +218,30 @@ class OutboundMessageCreate(_Strict):
     """The phone number to send to. Blank means the delivery's own number."""
 
 
+class OutboundMessageBulkItem(_Strict):
+    """One customer's copy of a message raised from an entry."""
+
+    delivery_id: str
+    """The delivery number this copy is for."""
+
+    msg: str
+    """The wording for this customer, with any placeholder already filled in."""
+
+
+class OutboundMessageBulkCreate(_Strict):
+    """POST body for many customer messages raised in one go.
+
+    The delayed-delivery page writes one message and sends it to every affected
+    customer; this stores that set in a single write.
+    """
+
+    items: list[OutboundMessageBulkItem]
+    """One message per delivery. A delivery may appear only once."""
+
+    sent: bool = False
+    """True to send them straight away; false to queue them as drafts."""
+
+
 class OutboundMessageUpdate(_Strict):
     """PATCH body for a draft customer message.
 
@@ -334,6 +357,22 @@ class RouteStatus(BaseModel):
 
     updated_at: str
     """When the status last changed, server-stamped."""
+
+
+class RouteDelay(_Strict):
+    """POST body for pushing the rest of a run back by a delay."""
+
+    minutes_late: int = Field(gt=0, le=24 * 60)
+    """How many minutes to add to every stop after the current position."""
+
+
+class RouteDelayResult(BaseModel):
+    """What a delay change touched."""
+
+    route_id: str
+    minutes_late: int
+    updated: int
+    """How many remaining stops were given a later ETA."""
 
 
 class FieldReport(BaseModel):

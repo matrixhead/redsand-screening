@@ -1,7 +1,7 @@
 """Data access for entries. All SQL lives here; routes stay declarative."""
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .db import connection
@@ -56,6 +56,50 @@ def list_route_status() -> list[dict[str, Any]]:
             " FROM route_status ORDER BY route_id"
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def _later(eta: str, minutes_late: int) -> str:
+    """The same wall-clock ETA, pushed back by a delay."""
+    try:
+        moment = datetime.strptime(eta, "%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return eta
+    return (moment + timedelta(minutes=minutes_late)).strftime("%Y-%m-%d %H:%M")
+
+
+def delay_route(route_id: str, minutes_late: int) -> int | None:
+    """Push every remaining stop on a run back by `minutes_late`.
+
+    Returns how many stops moved, or None when the run is not on file. The run
+    is marked delayed in the same write.
+    """
+    with connection() as conn:
+        route = conn.execute(
+            "SELECT 1 FROM routes WHERE route_id = ?", (route_id,)
+        ).fetchone()
+        if route is None:
+            return None
+        status = conn.execute(
+            "SELECT current_position FROM route_status WHERE route_id = ?",
+            (route_id,),
+        ).fetchone()
+        position = status["current_position"] if status else 0
+        rows = conn.execute(
+            "SELECT id, eta FROM delivery_stops"
+            " WHERE route_id = ? AND position > ? ORDER BY position",
+            (route_id, position),
+        ).fetchall()
+        for row in rows:
+            conn.execute(
+                "UPDATE delivery_stops SET eta = ? WHERE id = ?",
+                (_later(row["eta"], minutes_late), row["id"]),
+            )
+        conn.execute(
+            "UPDATE route_status SET status = 'delayed', updated_at = ?"
+            " WHERE route_id = ?",
+            (_now(), route_id),
+        )
+    return len(rows)
 
 
 def list_employees() -> list[dict[str, Any]]:
@@ -144,6 +188,49 @@ def delivery_contact(delivery_id: str) -> str | None:
             "SELECT contact FROM deliveries WHERE id = ?", (delivery_id,)
         ).fetchone()
     return row["contact"] if row else None
+
+
+def delivery_contacts(delivery_ids: list[str]) -> dict[str, str]:
+    """Contact numbers for the deliveries that are on file, by delivery id."""
+    if not delivery_ids:
+        return {}
+    placeholders = ", ".join("?" for _ in delivery_ids)
+    with connection() as conn:
+        rows = conn.execute(
+            f"SELECT id, contact FROM deliveries WHERE id IN ({placeholders})",
+            delivery_ids,
+        ).fetchall()
+    return {row["id"]: row["contact"] for row in rows}
+
+
+def create_outbound_messages(
+    rows: list[tuple[str, str, str]], sent: bool
+) -> list[dict[str, Any]]:
+    """Store many customer messages in one transaction.
+
+    Each row is `(delivery_id, contact, msg)`. `sent` marks the whole set as
+    already gone out, so a queue of drafts or a send lands in one write.
+    """
+    if not rows:
+        return []
+    stamp = _now()
+    with connection() as conn:
+        ids = []
+        for delivery_id, contact, msg in rows:
+            cursor = conn.execute(
+                "INSERT INTO outbound_messages"
+                " (msg, sent, delivery_id, contact, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (msg, 1 if sent else 0, delivery_id, contact, stamp),
+            )
+            ids.append(cursor.lastrowid)
+        placeholders = ", ".join("?" for _ in ids)
+        stored = conn.execute(
+            f"SELECT {_OUTBOUND_COLUMNS} FROM outbound_messages"
+            f" WHERE id IN ({placeholders}) ORDER BY id",
+            ids,
+        ).fetchall()
+    return [dict(row) for row in stored]
 
 
 def create_outbound_message(

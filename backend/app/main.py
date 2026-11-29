@@ -17,11 +17,14 @@ from .models import (
     EntryUpdate,
     FieldReport,
     OutboundMessage,
+    OutboundMessageBulkCreate,
     OutboundMessageCreate,
     OutboundMessageUpdate,
     PrefillNote,
     RewriteMessage,
     Route,
+    RouteDelay,
+    RouteDelayResult,
     RouteMessage,
     RouteMessageCreate,
     RouteMessageUpdate,
@@ -125,6 +128,19 @@ def list_route_status() -> list[RouteStatus]:
     return [RouteStatus(**row) for row in store.list_route_status()]
 
 
+@app.post("/api/routes/{route_id}/delay", response_model=RouteDelayResult)
+def delay_route(route_id: str, payload: RouteDelay) -> RouteDelayResult:
+    """Push the rest of a run back and mark it delayed."""
+    updated = store.delay_route(route_id, payload.minutes_late)
+    if updated is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Route not found")
+    return RouteDelayResult(
+        route_id=route_id,
+        minutes_late=payload.minutes_late,
+        updated=updated,
+    )
+
+
 @app.get("/api/field-reports", response_model=list[FieldReport])
 def list_field_reports(limit: int = Query(100, ge=1, le=500)) -> list[FieldReport]:
     """Raw driver reports, newest first. Read-only for now."""
@@ -187,6 +203,49 @@ def create_outbound_message(payload: OutboundMessageCreate) -> OutboundMessage:
 
     row = store.create_outbound_message(delivery_id, contact, msg)
     return _outbound(row)
+
+
+@app.post(
+    "/api/outbound-messages/bulk",
+    response_model=list[OutboundMessage],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_outbound_messages(
+    payload: OutboundMessageBulkCreate,
+) -> list[OutboundMessage]:
+    """Queue or send one message per delivery in a single write."""
+    if not payload.items:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No messages to create")
+
+    delivery_ids = [item.delivery_id.strip() for item in payload.items]
+    if any(not delivery_id for delivery_id in delivery_ids):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Delivery cannot be empty")
+    if len(set(delivery_ids)) != len(delivery_ids):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "A delivery can be messaged only once"
+        )
+
+    contacts = store.delivery_contacts(delivery_ids)
+    missing = [
+        delivery_id for delivery_id in delivery_ids if delivery_id not in contacts
+    ]
+    if missing:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Delivery {missing[0]} is not on file",
+        )
+
+    rows = []
+    for item, delivery_id in zip(payload.items, delivery_ids):
+        msg = item.msg.strip()
+        if not msg:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Message cannot be empty")
+        rows.append((delivery_id, contacts[delivery_id], msg))
+
+    return [
+        _outbound(row)
+        for row in store.create_outbound_messages(rows, payload.sent)
+    ]
 
 
 @app.patch("/api/outbound-messages/{message_id}", response_model=OutboundMessage)

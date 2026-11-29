@@ -35,6 +35,14 @@ export const createOutboundMessage = (message) =>
     body: JSON.stringify(message),
   })
 
+// One message to many customers: the entry form's delayed-delivery action.
+export const createOutboundMessages = (items, sent = false) =>
+  request('/api/outbound-messages/bulk', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ items, sent }),
+  })
+
 export const updateOutboundMessage = (id, changes) =>
   request(`/api/outbound-messages/${id}`, {
     method: 'PATCH',
@@ -74,7 +82,18 @@ export const listRoutes = () => request('/api/routes')
 
 export const listRouteStatus = () => request('/api/route-status')
 
+export const delayRoute = (routeId, minutesLate) =>
+  request(`/api/routes/${routeId}/delay`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ minutes_late: minutesLate }),
+  })
+
 export const listDeliveryStops = () => request('/api/delivery-stops')
+
+export const listDeliveries = () => request('/api/deliveries')
+
+export const listEmployees = () => request('/api/employees')
 
 export const deleteFieldReport = (id) =>
   request(`/api/field-reports/${id}`, { method: 'DELETE' })

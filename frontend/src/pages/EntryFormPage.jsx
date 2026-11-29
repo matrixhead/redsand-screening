@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   createEntry,
+  createOutboundMessages,
+  delayRoute,
   deleteCustomerEnquiry,
   deleteFieldReport,
   getEntry,
@@ -9,6 +11,8 @@ import {
 } from '../api'
 import { navigate } from '../router'
 import { SEED_KEY } from './EntriesPage'
+import NotifyCustomers from '../NotifyCustomers'
+import { DEFAULT_TEMPLATE, renderMessage } from '../notify'
 import SchemaForm from '../SchemaForm'
 import Shell from '../Shell'
 
@@ -31,6 +35,22 @@ export default function EntryFormPage({ entryId }) {
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  const [onActionPage, setOnActionPage] = useState(false)
+  // The delayed-delivery page's choice: which customers, what to say, and
+  // whether it waits as a draft or goes out now.
+  const [action, setAction] = useState({
+    mode: 'queue',
+    selected: null,
+    routeId: null,
+    minutes: 0,
+    newTimes: {},
+    touched: false,
+    template: DEFAULT_TEMPLATE,
+  })
+  // A notify or run shift that already succeeded must not run again if the
+  // entry write needs a retry.
+  const notified = useRef(false)
+  const shifted = useRef(false)
 
   // Leaving without saving drops the hand-off, so the next new entry starts blank.
   useEffect(
@@ -67,10 +87,57 @@ export default function EntryFormPage({ entryId }) {
   }
 
   function save(payload) {
+    // Only a delayed entry has a message action, even if one was prepared
+    // before the kind was changed.
+    const record = payload.data?.kind
+      ? payload.data[payload.data.kind]
+      : null
+    const delaying = record?.kind === 'delivery_delayed'
+    const selected =
+      delaying && action.mode !== 'none' ? (action.selected ?? []) : []
+
+    if (delaying && action.mode !== 'none' && action.selected === null) {
+      setSaveError('Still loading the affected deliveries. Try again in a moment.')
+      return
+    }
+
+    if (selected.length > 0 && !action.template.trim()) {
+      setSaveError('Write a message before processing.')
+      return
+    }
+
     setSaving(true)
     setSaveError(null)
-    const action = entryId ? updateEntry(entryId, payload) : createEntry(payload)
-    action
+
+    // The delayed run moves first: a failure leaves the entry untouched, so a
+    // retry starts from the same place.
+    const shouldShift =
+      delaying && action.minutes > 0 && Boolean(action.routeId)
+    const shift =
+      shouldShift && !shifted.current
+        ? delayRoute(action.routeId, action.minutes)
+        : Promise.resolve(null)
+
+    shift
+      .then(() => {
+        if (shouldShift) shifted.current = true
+        if (selected.length === 0 || notified.current) return null
+        return createOutboundMessages(
+          selected.map((deliveryId) => ({
+            delivery_id: deliveryId,
+            msg: renderMessage(
+              action.template,
+              deliveryId,
+              action.newTimes?.[deliveryId],
+            ),
+          })),
+          action.mode === 'send',
+        )
+      })
+      .then(() => {
+        if (selected.length > 0) notified.current = true
+        return entryId ? updateEntry(entryId, payload) : createEntry(payload)
+      })
       .then(() => {
         // The raw row leaves the inbox only after the entry is safely saved.
         // If that delete fails the entry still stands, so let the row be.
@@ -83,18 +150,29 @@ export default function EntryFormPage({ entryId }) {
         return null
       })
       .then(() => navigate('/'))
-      .catch((error) =>
+      .catch((error) => {
+        if (error?.status === 400 && error.detail) {
+          setSaveError(`${error.detail}.`)
+          return
+        }
         setSaveError(
           error?.status === 409
             ? 'This entry is processed and cannot be edited.'
             : 'Could not save. Try again.',
-        ),
-      )
+        )
+      })
       .finally(() => setSaving(false))
   }
 
   // A quick note stays open until the form is saved; then it is final.
   const readOnly = Boolean(entry && !entry.draft)
+  const heading = readOnly
+    ? 'Processed entry'
+    : onActionPage
+      ? 'Suggested action'
+      : entryId
+        ? 'Edit entry'
+        : 'New entry'
 
   return (
     <Shell
@@ -106,7 +184,7 @@ export default function EntryFormPage({ entryId }) {
       }
     >
       <header className="page-head">
-        <h1>{entryId ? (readOnly ? 'Processed entry' : 'Edit entry') : 'New entry'}</h1>
+        <h1>{heading}</h1>
       </header>
 
       {schema && (
@@ -132,6 +210,14 @@ export default function EntryFormPage({ entryId }) {
           onSubmit={save}
           onCancel={() => navigate('/')}
           readOnly={readOnly}
+          onStepChange={setOnActionPage}
+          pageContent={(values) => (
+            <NotifyCustomers
+              values={values}
+              action={action}
+              onChange={setAction}
+            />
+          )}
         />
       )}
 
