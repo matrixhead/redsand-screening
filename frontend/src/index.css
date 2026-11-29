@@ -214,8 +214,11 @@ a.button {
     color 0.15s ease;
 }
 
-button:hover:not(:disabled),
-a.button:hover {
+/* The dark hover fill belongs to filled buttons only. `:where` keeps it at base
+   specificity, so any button given its own background keeps it on hover; a
+   component that wants a hover of its own just declares one. */
+button:where(:hover:not(:disabled)),
+a.button:where(:hover) {
   background: #323f4b;
   border-color: #323f4b;
 }
