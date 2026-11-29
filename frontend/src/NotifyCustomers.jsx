@@ -50,8 +50,8 @@ function timeAt(eta, minutesLate = 0) {
   })
 }
 
-// The second page of a delayed entry: one message, written once, then queued or
-// sent to the customers whose stops are still ahead.
+// The second page of a driver's delayed-delivery report: one message, written
+// once, then queued or sent to the customers whose stops are still ahead.
 export default function NotifyCustomers({ values, action, onChange }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -93,33 +93,23 @@ export default function NotifyCustomers({ values, action, onChange }) {
     )
   }, [onChange])
 
-  // A delay affects the rest of the run: find the run (the ticket's delivery
-  // sits on one; a driver note names one), then take every stop after the
-  // position the driver has already reached. The delay moves those ETAs.
+  // A driver's delay affects the rest of the run: find the run from the note or
+  // the driver, then take every stop after the position they have already
+  // reached. The reported delay moves those ETAs.
   const run = useMemo(() => {
     if (!data || !values.kind) return null
     const record = values[values.kind]
     if (!record || record.kind !== 'delivery_delayed') return null
 
-    let routeId = null
-    if (values.kind === 'customer_ticket') {
-      const id = record.delivery_delayed?.delivery_id?.trim()
-      routeId =
-        data.stops.find((stop) => stop.delivery_id === id)?.route_id ?? null
-    } else {
-      routeId =
-        routeInNote(values.note ?? '') ??
-        routeForDriver(record.driver, data.employees, data.routes)
-    }
+    const routeId =
+      routeInNote(values.note ?? '') ??
+      routeForDriver(record.driver, data.employees, data.routes)
     if (!routeId) return null
 
-    const minutes =
-      values.kind === 'field_update'
-        ? Math.max(
-            0,
-            Math.round(Number(record.delivery_delayed?.minutes_late) || 0),
-          )
-        : 0
+    const minutes = Math.max(
+      0,
+      Math.round(Number(record.delivery_delayed?.minutes_late) || 0),
+    )
     const current =
       data.statuses.find((status) => status.route_id === routeId)
         ?.current_position ?? 0

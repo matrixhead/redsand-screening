@@ -9,6 +9,9 @@ export const DEFAULT_TEMPLATE =
 export const DEFAULT_COMPLETED_TEMPLATE =
   'Hi, your delivery {delivery_id} has been delivered. Thank you.'
 
+export const DEFAULT_DRIVER_TEMPLATE =
+  'Hi, the customer for delivery {delivery_id} has asked where it is. Could you check on it?'
+
 export const DEFAULT_UNSUCCESSFUL_TEMPLATE =
   'Hi, we tried to deliver {delivery_id} today but could not complete it. We are sorry we missed you.'
 

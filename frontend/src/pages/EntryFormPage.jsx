@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   createEntry,
   createOutboundMessages,
+  createRouteMessage,
   delayRoute,
   deleteCustomerEnquiry,
   deleteFieldReport,
@@ -10,11 +11,13 @@ import {
   markDelivered,
   markFailed,
   updateEntry,
+  updateRouteMessage,
 } from '../api'
 import { navigate } from '../router'
 import { SEED_KEY } from './EntriesPage'
 import NotifyCustomers from '../NotifyCustomers'
 import NotifyDelivery from '../NotifyDelivery'
+import NotifyDriver from '../NotifyDriver'
 import { DEFAULT_TEMPLATE, renderMessage } from '../notify'
 import SchemaForm from '../SchemaForm'
 import Shell from '../Shell'
@@ -41,7 +44,7 @@ export default function EntryFormPage({ entryId }) {
   const [onActionPage, setOnActionPage] = useState(false)
   // The action page's choices: which customers, what to say, and whether it
   // waits as a draft or goes out now. A completed or failed delivery has one
-  // recipient.
+  // recipient; a customer's late enquiry has one driver.
   const [action, setAction] = useState({
     mode: 'queue',
     selected: null,
@@ -53,10 +56,13 @@ export default function EntryFormPage({ entryId }) {
     templateKind: 'delayed',
     recipientId: null,
     canMark: null,
+    driverRouteId: null,
+    driverName: '',
   })
   // A notify, run shift or delivered mark that already succeeded must not run
   // again if the entry write needs a retry.
   const notified = useRef(false)
+  const messaged = useRef(false)
   const shifted = useRef(false)
   const marked = useRef(false)
 
@@ -96,16 +102,21 @@ export default function EntryFormPage({ entryId }) {
 
   function save(payload) {
     // Only a delayed, completed or failed delivery has a message action, even
-    // if one was prepared before the kind was changed.
+    // if one was prepared before the kind was changed. A customer's late
+    // enquiry messages one driver; a driver's delay messages the customers.
     const record = payload.data?.kind
       ? payload.data[payload.data.kind]
       : null
-    const delaying = record?.kind === 'delivery_delayed'
+    const reported = record?.kind ? record[record.kind] : null
+    const ticket = payload.data?.kind === 'customer_ticket'
+    const driving =
+      ticket &&
+      record?.kind === 'delivery_delayed'
+    const delaying = !ticket && record?.kind === 'delivery_delayed'
     const finishing =
       record?.kind === 'delivery_completed' ||
       record?.kind === 'unsuccessful_delivery'
     const failed = record?.kind === 'unsuccessful_delivery'
-    const reported = record?.kind ? record[record.kind] : null
     const outcomeId = finishing ? (reported?.delivery_id?.trim() ?? '') : ''
     const selected =
       action.mode === 'none'
@@ -119,6 +130,11 @@ export default function EntryFormPage({ entryId }) {
       return
     }
 
+    if (driving && action.mode !== 'none' && action.driverRouteId === null) {
+      setSaveError('Still loading the run. Try again in a moment.')
+      return
+    }
+
     if (finishing && outcomeId && action.recipientId !== outcomeId) {
       setSaveError('Still loading the delivery. Try again in a moment.')
       return
@@ -129,29 +145,53 @@ export default function EntryFormPage({ entryId }) {
       return
     }
 
+    if (driving && action.mode !== 'none' && action.driverRouteId && !action.template.trim()) {
+      setSaveError('Write a message before processing.')
+      return
+    }
+
     setSaving(true)
     setSaveError(null)
 
-    // The delayed run moves, or the delivery's outcome is stamped, before
-    // anything else: a failure leaves the entry untouched, so a retry starts
-    // from the same place.
+    // The delayed run moves, or the delivery's outcome is stamped, or the
+    // driver is messaged, before anything else: a failure leaves the entry
+    // untouched, so a retry starts from the same place.
     const shouldShift =
       delaying && action.minutes > 0 && Boolean(action.routeId)
     const shouldMark =
       finishing && Boolean(outcomeId) && action.canMark === true
     const doMark = shouldMark && !marked.current
+    const shouldMessageDriver =
+      driving &&
+      action.mode !== 'none' &&
+      Boolean(action.driverRouteId)
+    const doMessageDriver = shouldMessageDriver && !messaged.current
+    const driverDeliveryId = shouldMessageDriver
+      ? (reported?.delivery_id?.trim() ?? '')
+      : ''
+    const sendDriverNow = action.mode === 'send'
     const before = shouldShift
       ? delayRoute(action.routeId, action.minutes)
       : doMark
         ? failed
           ? markFailed(outcomeId)
           : markDelivered(outcomeId)
-        : Promise.resolve(null)
+        : doMessageDriver
+          ? createRouteMessage({
+              route_id: action.driverRouteId,
+              msg: renderMessage(action.template, driverDeliveryId),
+            }).then((message) =>
+              sendDriverNow
+                ? updateRouteMessage(message.id, { sent: true })
+                : message,
+            )
+          : Promise.resolve(null)
 
     before
       .then(() => {
         if (shouldShift) shifted.current = true
         if (doMark) marked.current = true
+        if (doMessageDriver) messaged.current = true
         if (selected.length === 0 || notified.current) return null
         return createOutboundMessages(
           selected.map((deliveryId) => ({
@@ -247,8 +287,17 @@ export default function EntryFormPage({ entryId }) {
             const oneCustomer =
               record?.kind === 'delivery_completed' ||
               record?.kind === 'unsuccessful_delivery'
+            const oneDriver =
+              values.kind === 'customer_ticket' &&
+              record?.kind === 'delivery_delayed'
             return oneCustomer ? (
               <NotifyDelivery
+                values={values}
+                action={action}
+                onChange={setAction}
+              />
+            ) : oneDriver ? (
+              <NotifyDriver
                 values={values}
                 action={action}
                 onChange={setAction}
