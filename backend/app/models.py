@@ -17,9 +17,10 @@ Nesting, one level at a time:
       kind: "field_update" | "customer_ticket"
       created_at: str
       field_update: FieldUpdate
-        kind: "delivery_completed" | "unsuccessful_delivery"
+        kind: "delivery_completed" | "unsuccessful_delivery" | "delivery_delayed"
         delivery_completed: DeliveryCompleted
         unsuccessful_delivery: UnsuccessfulDelivery
+        delivery_delayed: DelayedDelivery
       customer_ticket: CustomerTicket
         kind: "delivery_delayed" | "reschedule_request"
         delivery_delayed: DeliveryDelayed
@@ -53,7 +54,9 @@ from pydantic import BaseModel, ConfigDict, Field
 Kind = Literal["field_update", "customer_ticket"]
 
 # The records inside a kind. They are alternatives: picking one hides the rest.
-ReportKind = Literal["delivery_completed", "unsuccessful_delivery"]
+ReportKind = Literal[
+    "delivery_completed", "unsuccessful_delivery", "delivery_delayed"
+]
 TicketKind = Literal["delivery_delayed", "reschedule_request"]
 
 
@@ -91,6 +94,18 @@ class UnsuccessfulDelivery(_Strict):
     """Why the delivery failed, in the driver's own words. Just the cause, not the whole note."""
 
 
+class DelayedDelivery(_Strict):
+    """A stop or run the driver says is running late."""
+
+    minutes_late: int | None = None
+    """How many minutes behind the promised time, as a whole number."""
+
+    reason: str | None = Field(
+        default=None, json_schema_extra={"optional": True}
+    )
+    """Why it is late, in the driver's own words: traffic, a flat tyre, a long stop."""
+
+
 class FieldUpdate(_Strict):
     """Use for anything a driver reports on the road, including failed attempts."""
 
@@ -107,6 +122,9 @@ class FieldUpdate(_Strict):
 
     unsuccessful_delivery: UnsuccessfulDelivery | None = None
     """Use when the driver says a delivery could not be completed."""
+
+    delivery_delayed: DelayedDelivery | None = None
+    """Use when the driver says a delivery or run is running late."""
 
 
 class DeliveryDelayed(_Strict):

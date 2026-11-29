@@ -186,7 +186,7 @@ export default function SchemaForm({
         <p className="hint">Created {new Date(values.created_at).toLocaleString()}</p>
       )}
 
-      {readOnly && <p className="hint">Saved. This entry cannot be edited.</p>}
+      {readOnly && <p className="hint">Processed. This entry cannot be edited.</p>}
 
       <label className="field" htmlFor="note">
         <span>Note</span>
@@ -225,7 +225,7 @@ export default function SchemaForm({
       <div className="actions">
         {!readOnly && (
           <button type="submit" disabled={saving || !kinds.includes(values.kind)}>
-            {saving ? 'Saving…' : 'Save entry'}
+            {saving ? 'Processing…' : 'Process'}
           </button>
         )}
         <button type="button" className="ghost" onClick={onCancel} disabled={saving}>

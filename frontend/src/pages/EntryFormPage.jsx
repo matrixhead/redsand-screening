@@ -86,7 +86,7 @@ export default function EntryFormPage({ entryId }) {
       .catch((error) =>
         setSaveError(
           error?.status === 409
-            ? 'This entry is saved and cannot be edited.'
+            ? 'This entry is processed and cannot be edited.'
             : 'Could not save. Try again.',
         ),
       )
@@ -106,7 +106,7 @@ export default function EntryFormPage({ entryId }) {
       }
     >
       <header className="page-head">
-        <h1>{entryId ? (readOnly ? 'Saved entry' : 'Edit entry') : 'New entry'}</h1>
+        <h1>{entryId ? (readOnly ? 'Processed entry' : 'Edit entry') : 'New entry'}</h1>
       </header>
 
       {schema && (

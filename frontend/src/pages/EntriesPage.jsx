@@ -102,14 +102,7 @@ export default function EntriesPage() {
   }
 
   return (
-    <Shell
-      fill
-      actions={
-        <a className="button" href="#/new">
-          New entry
-        </a>
-      }
-    >
+    <Shell fill>
       <div className="home">
         <section className="home-main">
           {kinds.length > 0 && (
