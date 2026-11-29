@@ -174,6 +174,12 @@ export default function RelationsPage() {
           role="tabpanel"
           aria-labelledby="relations-outbound-tab"
         >
+          <div className="panel-bar">
+            <a className="button" href="#/relations/outbound/new">
+              New message
+            </a>
+          </div>
+
           {outbound.length === 0 ? (
             <p>No outbound messages yet.</p>
           ) : (

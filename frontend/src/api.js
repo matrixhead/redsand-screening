@@ -5,6 +5,9 @@ async function request(path, options) {
   if (!res.ok) {
     const error = new Error(`Request failed: ${res.status}`)
     error.status = res.status
+    // FastAPI puts the operator-facing reason in `detail`; keep it for alerts.
+    const body = await res.json().catch(() => null)
+    error.detail = typeof body?.detail === 'string' ? body.detail : null
     throw error
   }
   if (res.status === 204) return null
@@ -24,6 +27,13 @@ export const listOutboundMessages = (limit = 100) =>
 
 export const getOutboundMessage = (id) =>
   request(`/api/outbound-messages/${id}`)
+
+export const createOutboundMessage = (message) =>
+  request('/api/outbound-messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(message),
+  })
 
 export const updateOutboundMessage = (id, changes) =>
   request(`/api/outbound-messages/${id}`, {

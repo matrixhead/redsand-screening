@@ -17,6 +17,7 @@ from .models import (
     EntryUpdate,
     FieldReport,
     OutboundMessage,
+    OutboundMessageCreate,
     OutboundMessageUpdate,
     PrefillNote,
     RewriteMessage,
@@ -150,6 +151,38 @@ def get_outbound_message(message_id: int) -> OutboundMessage:
     row = store.get_outbound_message(message_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Outbound message not found")
+    return _outbound(row)
+
+
+@app.post(
+    "/api/outbound-messages",
+    response_model=OutboundMessage,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_outbound_message(payload: OutboundMessageCreate) -> OutboundMessage:
+    """Start a draft by hand. The delivery must already be on file."""
+    msg = payload.msg.strip()
+    if not msg:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Message cannot be empty")
+
+    delivery_id = payload.delivery_id.strip()
+    if not delivery_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Delivery cannot be empty")
+    on_file = store.delivery_contact(delivery_id)
+    if on_file is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Delivery {delivery_id} is not on file",
+        )
+
+    contact = (payload.contact or "").strip() or on_file
+    if contact != on_file:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Delivery {delivery_id} belongs to contact {on_file}",
+        )
+
+    row = store.create_outbound_message(delivery_id, contact, msg)
     return _outbound(row)
 
 

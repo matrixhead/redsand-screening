@@ -1,5 +1,6 @@
 import EntriesPage from './pages/EntriesPage'
 import EntryFormPage from './pages/EntryFormPage'
+import NewOutboundMessagePage from './pages/NewOutboundMessagePage'
 import OutboundMessagePage from './pages/OutboundMessagePage'
 import RelationsPage from './pages/RelationsPage'
 import RoutesPage from './pages/RoutesPage'
@@ -22,6 +23,7 @@ function App() {
       />
     )
   }
+  if (route === '/relations/outbound/new') return <NewOutboundMessagePage />
   if (route === '/new') return <EntryFormPage />
   if (route === '/routes') return <RoutesPage />
   if (route === '/relations') return <RelationsPage />

@@ -257,6 +257,12 @@ button.link {
   box-shadow: var(--shadow);
 }
 
+/* An action that belongs to the list in the panel, not to the whole page. */
+.panel-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .section-title {
   margin: 0;
   font-size: 0.75rem;

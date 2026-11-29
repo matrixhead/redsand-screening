@@ -136,6 +136,29 @@ def contact_on_file(contact: str) -> bool:
     return row is not None
 
 
+def delivery_contact(delivery_id: str) -> str | None:
+    """The contact number held for a delivery, or None when it is not on file."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT contact FROM deliveries WHERE id = ?", (delivery_id,)
+        ).fetchone()
+    return row["contact"] if row else None
+
+
+def create_outbound_message(
+    delivery_id: str, contact: str, msg: str
+) -> dict[str, Any]:
+    """Store a hand-written message as a draft. Returns the stored row."""
+    with connection() as conn:
+        cursor = conn.execute(
+            "INSERT INTO outbound_messages (msg, delivery_id, contact, created_at)"
+            " VALUES (?, ?, ?, ?)",
+            (msg, delivery_id, contact, _now()),
+        )
+        message_id = cursor.lastrowid
+    return get_outbound_message(message_id)
+
+
 def update_outbound_message(
     message_id: int, changes: dict[str, Any]
 ) -> dict[str, Any] | None:

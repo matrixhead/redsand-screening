@@ -183,6 +183,24 @@ class EntryUpdate(_Strict):
     data: EntryData | None = None
 
 
+class OutboundMessageCreate(_Strict):
+    """POST body for a hand-written customer message.
+
+    The delivery is the message's key, so it must already be on file. The
+    contact defaults to that delivery's number, and any other number is
+    refused: the message has to reach the customer it names.
+    """
+
+    delivery_id: str
+    """The delivery number the message is about. It must be on file."""
+
+    msg: str
+    """The message wording, as the customer will read it."""
+
+    contact: str | None = None
+    """The phone number to send to. Blank means the delivery's own number."""
+
+
 class OutboundMessageUpdate(_Strict):
     """PATCH body for a draft customer message.
 
