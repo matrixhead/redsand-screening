@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { listDeliveries, listDeliveryStops } from './api'
 import {
   DEFAULT_COMPLETED_TEMPLATE,
+  DEFAULT_UNSUCCESSFUL_TEMPLATE,
   DELIVERY_PLACEHOLDER,
   deliveryDueDate,
 } from './notify'
 
-// The second page of a completed-delivery entry: one message to the customer
-// whose parcel was handed over. Processing also marks that stop delivered.
+// The second page of a completed or failed delivery report: one message to the
+// customer whose parcel was handed over or could not be delivered. Processing
+// also stamps that stop, either delivered or failed.
 export default function NotifyDelivery({ values, action, onChange }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -28,8 +30,13 @@ export default function NotifyDelivery({ values, action, onChange }) {
   }, [])
 
   const record = values.kind ? values[values.kind] : null
-  const deliveryId =
-    record?.delivery_completed?.delivery_id?.trim() ?? ''
+  const failed = record?.kind === 'unsuccessful_delivery'
+  const recordKind = record?.kind
+  const deliveryId = record?.[recordKind]?.delivery_id?.trim() ?? ''
+  const templateKind = failed ? 'unsuccessful' : 'completed'
+  const defaultTemplate = failed
+    ? DEFAULT_UNSUCCESSFUL_TEMPLATE
+    : DEFAULT_COMPLETED_TEMPLATE
 
   const delivery = useMemo(
     () => data?.deliveries.find((row) => row.id === deliveryId) ?? null,
@@ -41,8 +48,8 @@ export default function NotifyDelivery({ values, action, onChange }) {
   )
   const canMark = Boolean(stop)
 
-  // The recipient and the completed wording belong to this page. The id is
-  // fixed by the report, so the only choice left is whether to send.
+  // The recipient and the wording belong to this page. The id is fixed by the
+  // report, so the only choice left is whether to send.
   useEffect(() => {
     if (!data) return
     onChange((current) => {
@@ -50,7 +57,7 @@ export default function NotifyDelivery({ values, action, onChange }) {
       if (
         current.recipientId === deliveryId &&
         current.canMark === canMark &&
-        current.templateKind === 'completed' &&
+        current.templateKind === templateKind &&
         (current.selected ?? []).join(',') === ids.join(',')
       ) {
         return current
@@ -61,20 +68,30 @@ export default function NotifyDelivery({ values, action, onChange }) {
         canMark,
         selected: ids,
         touched: false,
-        templateKind: 'completed',
+        templateKind,
         template:
-          current.templateKind === 'completed'
+          current.templateKind === templateKind
             ? current.template
-            : DEFAULT_COMPLETED_TEMPLATE,
+            : defaultTemplate,
       }
     })
-  }, [data, deliveryId, delivery, canMark, onChange])
+  }, [
+    data,
+    deliveryId,
+    delivery,
+    canMark,
+    templateKind,
+    defaultTemplate,
+    onChange,
+  ])
 
   return (
     <section className="notify">
-      <h2>Confirm the delivery</h2>
+      <h2>{failed ? 'Confirm the failed attempt' : 'Confirm the delivery'}</h2>
       <p className="hint">
-        Write one message for the customer whose delivery is complete.
+        {failed
+          ? 'Write one message for the customer whose delivery could not be completed.'
+          : 'Write one message for the customer whose delivery is complete.'}
       </p>
 
       {!data && !error && <p>Loading delivery…</p>}
@@ -129,8 +146,12 @@ export default function NotifyDelivery({ values, action, onChange }) {
           {deliveryId && (
             <p className="hint">
               {canMark
-                ? `Processing also marks delivery ${deliveryId} as delivered on ${stop.route_id}.`
-                : `Delivery ${deliveryId} is not on a run, so it cannot be marked delivered.`}
+                ? failed
+                  ? `Processing also logs delivery ${deliveryId} as a failed attempt on ${stop.route_id}.`
+                  : `Processing also marks delivery ${deliveryId} as delivered on ${stop.route_id}.`
+                : failed
+                  ? `Delivery ${deliveryId} is not on a run, so the failed attempt cannot be logged.`
+                  : `Delivery ${deliveryId} is not on a run, so it cannot be marked delivered.`}
             </p>
           )}
 

@@ -1,10 +1,10 @@
 // Entry kinds that take more than one page. The key is the entry kind and the
-// record kind inside it. Kinds not named here stay a single page. Both
-// delivery-delayed and delivery-completed second pages are the customer
-// message action.
+// record kind inside it. Kinds not named here stay a single page. The
+// completed, failed and delayed second pages are the customer message action.
 const PAGED = new Set([
   'field_update.delivery_delayed',
   'field_update.delivery_completed',
+  'field_update.unsuccessful_delivery',
   'customer_ticket.delivery_delayed',
 ])
 

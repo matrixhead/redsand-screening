@@ -9,6 +9,9 @@ export const DEFAULT_TEMPLATE =
 export const DEFAULT_COMPLETED_TEMPLATE =
   'Hi, your delivery {delivery_id} has been delivered. Thank you.'
 
+export const DEFAULT_UNSUCCESSFUL_TEMPLATE =
+  'Hi, we tried to deliver {delivery_id} today but could not complete it. We are sorry we missed you.'
+
 // `scheduled_date` is a plain day, so read it as local midnight.
 export function deliveryDueDate(value) {
   const date = new Date(`${value}T00:00:00`)

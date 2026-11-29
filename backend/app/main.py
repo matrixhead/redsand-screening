@@ -10,6 +10,7 @@ from .models import (
     CustomerEnquiry,
     Delivery,
     DeliveryDelivered,
+    DeliveryFailed,
     DeliveryStop,
     Employee,
     Entry,
@@ -120,6 +121,17 @@ def mark_delivery_delivered(delivery_id: str) -> DeliveryDelivered:
             status.HTTP_404_NOT_FOUND, "Delivery is not on a run"
         )
     return DeliveryDelivered(**result)
+
+
+@app.post("/api/deliveries/{delivery_id}/failed", response_model=DeliveryFailed)
+def mark_delivery_failed(delivery_id: str) -> DeliveryFailed:
+    """Log a failed attempt on the delivery's stop and move its run there."""
+    result = store.mark_failed(delivery_id)
+    if result is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Delivery is not on a run"
+        )
+    return DeliveryFailed(**result)
 
 
 @app.get("/api/employees", response_model=list[Employee])

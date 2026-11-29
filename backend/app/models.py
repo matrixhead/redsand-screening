@@ -345,6 +345,9 @@ class DeliveryStop(BaseModel):
     delivered_at: str | None = None
     """When the delivery was marked done, server-stamped. Empty while still due."""
 
+    failed_at: str | None = None
+    """When a failed attempt was logged, server-stamped. Empty until one is."""
+
 
 class DeliveryDelivered(BaseModel):
     """What marking a delivery done changed on its stop and run."""
@@ -357,6 +360,19 @@ class DeliveryDelivered(BaseModel):
     """The run's status after the stop moved to this delivery."""
     delivered_at: str
     """When the stop was marked delivered."""
+
+
+class DeliveryFailed(BaseModel):
+    """What logging a failed attempt changed on its stop and run."""
+
+    delivery_id: str
+    route_id: str
+    position: int
+    """The run position the delivery occupies."""
+    status: str
+    """The run's status after the stop moved to this delivery."""
+    failed_at: str
+    """When the stop was marked failed."""
 
 
 class RouteStatus(BaseModel):

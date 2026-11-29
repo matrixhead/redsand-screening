@@ -63,7 +63,8 @@ CREATE TABLE IF NOT EXISTS delivery_stops (
     position    INTEGER NOT NULL,
     lat         REAL,
     lng         REAL,
-    delivered_at TEXT
+    delivered_at TEXT,
+    failed_at    TEXT
 );
 
 -- Where each run is right now: one row per route, so the office can see the
@@ -167,14 +168,15 @@ def _add_draft_column(conn: sqlite3.Connection) -> bool:
 
 
 def _add_stop_columns(conn: sqlite3.Connection) -> None:
-    """Add map coordinates and the delivered stamp to a stop table created
-    before either existed."""
+    """Add map coordinates and the outcome stamps to a stop table created
+    before they existed."""
     columns = [row["name"] for row in conn.execute("PRAGMA table_info(delivery_stops)")]
     for name in ("lat", "lng"):
         if name not in columns:
             conn.execute(f"ALTER TABLE delivery_stops ADD COLUMN {name} REAL")
-    if "delivered_at" not in columns:
-        conn.execute("ALTER TABLE delivery_stops ADD COLUMN delivered_at TEXT")
+    for name in ("delivered_at", "failed_at"):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE delivery_stops ADD COLUMN {name} TEXT")
 
 
 def _add_delivery_contact(conn: sqlite3.Connection) -> None:

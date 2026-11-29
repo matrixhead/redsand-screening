@@ -8,6 +8,7 @@ import {
   getEntry,
   getEntryDataSchema,
   markDelivered,
+  markFailed,
   updateEntry,
 } from '../api'
 import { navigate } from '../router'
@@ -39,7 +40,8 @@ export default function EntryFormPage({ entryId }) {
   const [saveError, setSaveError] = useState(null)
   const [onActionPage, setOnActionPage] = useState(false)
   // The action page's choices: which customers, what to say, and whether it
-  // waits as a draft or goes out now. A completed delivery has one recipient.
+  // waits as a draft or goes out now. A completed or failed delivery has one
+  // recipient.
   const [action, setAction] = useState({
     mode: 'queue',
     selected: null,
@@ -93,20 +95,22 @@ export default function EntryFormPage({ entryId }) {
   }
 
   function save(payload) {
-    // Only a delayed or completed delivery has a message action, even if one
-    // was prepared before the kind was changed.
+    // Only a delayed, completed or failed delivery has a message action, even
+    // if one was prepared before the kind was changed.
     const record = payload.data?.kind
       ? payload.data[payload.data.kind]
       : null
     const delaying = record?.kind === 'delivery_delayed'
-    const completing = record?.kind === 'delivery_completed'
-    const completedId = completing
-      ? (payload.data.field_update?.delivery_completed?.delivery_id?.trim() ?? '')
-      : ''
+    const finishing =
+      record?.kind === 'delivery_completed' ||
+      record?.kind === 'unsuccessful_delivery'
+    const failed = record?.kind === 'unsuccessful_delivery'
+    const reported = record?.kind ? record[record.kind] : null
+    const outcomeId = finishing ? (reported?.delivery_id?.trim() ?? '') : ''
     const selected =
       action.mode === 'none'
         ? []
-        : delaying || completing
+        : delaying || finishing
           ? (action.selected ?? [])
           : []
 
@@ -115,11 +119,7 @@ export default function EntryFormPage({ entryId }) {
       return
     }
 
-    if (
-      completing &&
-      completedId &&
-      action.recipientId !== completedId
-    ) {
+    if (finishing && outcomeId && action.recipientId !== outcomeId) {
       setSaveError('Still loading the delivery. Try again in a moment.')
       return
     }
@@ -132,18 +132,20 @@ export default function EntryFormPage({ entryId }) {
     setSaving(true)
     setSaveError(null)
 
-    // The delayed run moves, or the delivery is marked done, before anything
-    // else: a failure leaves the entry untouched, so a retry starts from the
-    // same place.
+    // The delayed run moves, or the delivery's outcome is stamped, before
+    // anything else: a failure leaves the entry untouched, so a retry starts
+    // from the same place.
     const shouldShift =
       delaying && action.minutes > 0 && Boolean(action.routeId)
     const shouldMark =
-      completing && Boolean(completedId) && action.canMark === true
+      finishing && Boolean(outcomeId) && action.canMark === true
     const doMark = shouldMark && !marked.current
     const before = shouldShift
       ? delayRoute(action.routeId, action.minutes)
       : doMark
-        ? markDelivered(completedId)
+        ? failed
+          ? markFailed(outcomeId)
+          : markDelivered(outcomeId)
         : Promise.resolve(null)
 
     before
@@ -242,7 +244,10 @@ export default function EntryFormPage({ entryId }) {
           onStepChange={setOnActionPage}
           pageContent={(values) => {
             const record = values.kind ? values[values.kind] : null
-            return record?.kind === 'delivery_completed' ? (
+            const oneCustomer =
+              record?.kind === 'delivery_completed' ||
+              record?.kind === 'unsuccessful_delivery'
+            return oneCustomer ? (
               <NotifyDelivery
                 values={values}
                 action={action}

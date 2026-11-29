@@ -85,6 +85,9 @@ export const listRouteStatus = () => request('/api/route-status')
 export const markDelivered = (deliveryId) =>
   request(`/api/deliveries/${deliveryId}/delivered`, { method: 'POST' })
 
+export const markFailed = (deliveryId) =>
+  request(`/api/deliveries/${deliveryId}/failed`, { method: 'POST' })
+
 export const delayRoute = (routeId, minutesLate) =>
   request(`/api/routes/${routeId}/delay`, {
     method: 'POST',

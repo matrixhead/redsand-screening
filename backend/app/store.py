@@ -43,7 +43,7 @@ def list_delivery_stops() -> list[dict[str, Any]]:
     with connection() as conn:
         rows = conn.execute(
             "SELECT id, delivery_id, route_id, location, eta, position, lat, lng,"
-            " delivered_at"
+            " delivered_at, failed_at"
             " FROM delivery_stops ORDER BY route_id, position"
         ).fetchall()
     return [dict(row) for row in rows]
@@ -103,8 +103,8 @@ def delay_route(route_id: str, minutes_late: int) -> int | None:
     return len(rows)
 
 
-def mark_delivered(delivery_id: str) -> dict[str, Any] | None:
-    """Mark a delivery's stop done and move its run to that stop.
+def _close_stop(delivery_id: str, column: str) -> dict[str, Any] | None:
+    """Stamp a stop's outcome and move its run to that stop.
 
     The stamp is only written once, so re-processing the same report keeps the
     first time. The run moves forward to the stop, never backwards, and turns
@@ -122,13 +122,13 @@ def mark_delivered(delivery_id: str) -> dict[str, Any] | None:
 
         stamp = _now()
         conn.execute(
-            "UPDATE delivery_stops SET delivered_at = COALESCE(delivered_at, ?)"
+            f"UPDATE delivery_stops SET {column} = COALESCE({column}, ?)"
             " WHERE id = ?",
             (stamp, stop["id"]),
         )
-        delivered_at = conn.execute(
-            "SELECT delivered_at FROM delivery_stops WHERE id = ?", (stop["id"],)
-        ).fetchone()["delivered_at"]
+        stamped = conn.execute(
+            f"SELECT {column} FROM delivery_stops WHERE id = ?", (stop["id"],)
+        ).fetchone()[column]
 
         status = conn.execute(
             "SELECT status, current_position FROM route_status WHERE route_id = ?",
@@ -167,8 +167,18 @@ def mark_delivered(delivery_id: str) -> dict[str, Any] | None:
         "route_id": stop["route_id"],
         "position": position,
         "status": next_status,
-        "delivered_at": delivered_at,
+        column: stamped,
     }
+
+
+def mark_delivered(delivery_id: str) -> dict[str, Any] | None:
+    """Mark a delivery's stop done and move its run to that stop."""
+    return _close_stop(delivery_id, "delivered_at")
+
+
+def mark_failed(delivery_id: str) -> dict[str, Any] | None:
+    """Log a failed attempt on its stop and move the run to that stop."""
+    return _close_stop(delivery_id, "failed_at")
 
 
 def list_employees() -> list[dict[str, Any]]:
