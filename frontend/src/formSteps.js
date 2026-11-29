@@ -6,6 +6,7 @@ const PAGED = new Set([
   'field_update.delivery_completed',
   'field_update.unsuccessful_delivery',
   'customer_ticket.delivery_delayed',
+  'customer_ticket.cancellation_request',
 ])
 
 // How many pages the values on screen need, or null for a single page.

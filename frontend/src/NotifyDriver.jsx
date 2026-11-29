@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listDeliveries, listDeliveryStops, listRoutes } from './api'
 import {
+  DEFAULT_CANCEL_TEMPLATE,
   DEFAULT_DRIVER_TEMPLATE,
   DELIVERY_PLACEHOLDER,
   deliveryDueDate,
 } from './notify'
 
-// The second page of a customer's late-delivery enquiry: one message to the
-// driver whose run holds that delivery, asking them to check on it. Nothing
-// else changes — the run and its ETAs stay exactly as they are.
+// The second page of a customer enquiry about a delivery: one message to the
+// driver whose run holds it. A late delivery asks them to check on it; a
+// cancellation tells them to leave it. Nothing else changes — the run and its
+// ETAs stay exactly as they are.
 export default function NotifyDriver({ values, action, onChange }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -29,7 +31,13 @@ export default function NotifyDriver({ values, action, onChange }) {
   }, [])
 
   const record = values.kind ? values[values.kind] : null
-  const deliveryId = record?.delivery_delayed?.delivery_id?.trim() ?? ''
+  const recordKind = record?.kind ?? null
+  const deliveryId = record?.[recordKind]?.delivery_id?.trim() ?? ''
+  const cancelling = recordKind === 'cancellation_request'
+  const templateKind = cancelling ? 'cancel' : 'driver'
+  const defaultTemplate = cancelling
+    ? DEFAULT_CANCEL_TEMPLATE
+    : DEFAULT_DRIVER_TEMPLATE
 
   const delivery = useMemo(
     () => data?.deliveries.find((row) => row.id === deliveryId) ?? null,
@@ -54,7 +62,7 @@ export default function NotifyDriver({ values, action, onChange }) {
       if (
         current.driverRouteId === routeId &&
         current.driverName === driverName &&
-        current.templateKind === 'driver' &&
+        current.templateKind === templateKind &&
         (current.selected ?? []).length === 0
       ) {
         return current
@@ -64,18 +72,29 @@ export default function NotifyDriver({ values, action, onChange }) {
         driverRouteId: routeId,
         driverName,
         selected: [],
-        templateKind: 'driver',
+        templateKind,
         template:
-          current.templateKind === 'driver'
+          current.templateKind === templateKind
             ? current.template
-            : DEFAULT_DRIVER_TEMPLATE,
+            : defaultTemplate,
       }
     })
-  }, [data, route, driverName, onChange])
+  }, [
+    data,
+    route,
+    driverName,
+    templateKind,
+    defaultTemplate,
+    onChange,
+  ])
 
   return (
     <section className="notify">
-      <h2>Ask the driver about this delivery</h2>
+      <h2>
+        {cancelling
+          ? 'Tell the driver this delivery is cancelled'
+          : 'Ask the driver about this delivery'}
+      </h2>
       <p className="hint">
         Write one message for the driver who has this delivery on their run.
       </p>

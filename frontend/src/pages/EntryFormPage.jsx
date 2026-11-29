@@ -102,8 +102,9 @@ export default function EntryFormPage({ entryId }) {
 
   function save(payload) {
     // Only a delayed, completed or failed delivery has a message action, even
-    // if one was prepared before the kind was changed. A customer's late
-    // enquiry messages one driver; a driver's delay messages the customers.
+    // if one was prepared before the kind was changed. A customer's late or
+    // cancelled delivery messages one driver; a driver's delay messages the
+    // customers.
     const record = payload.data?.kind
       ? payload.data[payload.data.kind]
       : null
@@ -111,7 +112,8 @@ export default function EntryFormPage({ entryId }) {
     const ticket = payload.data?.kind === 'customer_ticket'
     const driving =
       ticket &&
-      record?.kind === 'delivery_delayed'
+      (record?.kind === 'delivery_delayed' ||
+        record?.kind === 'cancellation_request')
     const delaying = !ticket && record?.kind === 'delivery_delayed'
     const finishing =
       record?.kind === 'delivery_completed' ||
@@ -289,7 +291,8 @@ export default function EntryFormPage({ entryId }) {
               record?.kind === 'unsuccessful_delivery'
             const oneDriver =
               values.kind === 'customer_ticket' &&
-              record?.kind === 'delivery_delayed'
+              (record?.kind === 'delivery_delayed' ||
+                record?.kind === 'cancellation_request')
             return oneCustomer ? (
               <NotifyDelivery
                 values={values}

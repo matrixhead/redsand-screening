@@ -22,13 +22,13 @@ Nesting, one level at a time:
         unsuccessful_delivery: UnsuccessfulDelivery
         delivery_delayed: DelayedDelivery
       customer_ticket: CustomerTicket
-        kind: "delivery_delayed" | "reschedule_request"
+        kind: "delivery_delayed" | "cancellation_request"
         delivery_delayed: DeliveryDelayed
-        reschedule_request: RescheduleRequest
+        cancellation_request: CancellationRequest
 
 Two kinds, because the office hears from two sides: a driver reporting on a
 job, or a customer contacting the office. What was reported -- delivered,
-failed, late, moved -- is a record inside that kind, never a kind of its own.
+failed, late, cancelled -- is a record inside that kind, never a kind of its own.
 
 Every entry has a kind: the operator picks one before the form shows fields.
 Inside a kind, the records are alternatives, so a second `kind` picks which one
@@ -56,7 +56,7 @@ Kind = Literal["field_update", "customer_ticket"]
 ReportKind = Literal[
     "delivery_completed", "unsuccessful_delivery", "delivery_delayed"
 ]
-TicketKind = Literal["delivery_delayed", "reschedule_request"]
+TicketKind = Literal["delivery_delayed", "cancellation_request"]
 
 
 # --- Bases ------------------------------------------------------------------
@@ -133,14 +133,11 @@ class DeliveryDelayed(_Strict):
     """The delivery number exactly as written in the note. Never invent one."""
 
 
-class RescheduleRequest(_Strict):
-    """A delivery the customer wants at another time."""
+class CancellationRequest(_Strict):
+    """A delivery the customer no longer wants."""
 
     delivery_id: str | None = None
     """The delivery number exactly as written in the note. Never invent one."""
-
-    new_date: str | None = None
-    """The day or time the customer wants instead, in their own words."""
 
 
 class CustomerTicket(_Strict):
@@ -154,8 +151,8 @@ class CustomerTicket(_Strict):
     # and the two records read better with unlike shapes than two parallel
     # "Use when..." lines, which the assistant stops telling apart.
 
-    reschedule_request: RescheduleRequest | None = None
-    """Use when the customer asks for a delivery to move to another time."""
+    cancellation_request: CancellationRequest | None = None
+    """Use when the customer asks for a delivery to be cancelled."""
 
 
 class EntryData(_Strict):
