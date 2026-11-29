@@ -6,7 +6,9 @@ Run `python -m app.seed` to apply them without starting the server.
 """
 
 import json
+import re
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 # The deliveries, their planned stops and the live run statuses are generated
 # demo data: 500 stops on real streets across the three cities, baked into
@@ -65,46 +67,150 @@ SEED_CUSTOMER_ENQUIRIES = (
 )
 
 
-# Draft messages for customers, tied to a delivery that is already on file.
-# `sent` is 1 once it has gone out, 0 while it is still a draft.
-SEED_OUTBOUND_MESSAGES = (
-    (
-        "dl-5521",
-        "Good morning — your parcel is out for delivery today, between 10am and 12pm.",
-        1,
-    ),
-    (
-        "dl-4412",
-        "We have your note about a later drop-off. Your driver will aim for after 5pm.",
-        0,
-    ),
-    (
-        "dl-7788",
-        "Your delivery is running about 30 minutes behind. Sorry for the wait.",
-        0,
-    ),
+# The app writes its messages from these templates (frontend/src/notify.js and
+# the message actions), so both outbound lists show what the flows really send
+# rather than invented demo copy. `sent` is 1 once a message has gone out.
+DELAYED_MESSAGE = (
+    "Hi, your delivery {delivery_id} is now expected around {new_time}. "
+    "We are sorry for the wait."
+)
+COMPLETED_MESSAGE = "Hi, your delivery {delivery_id} has been delivered. Thank you."
+UNSUCCESSFUL_MESSAGE = (
+    "Hi, we tried to deliver {delivery_id} today but could not complete it. "
+    "We are sorry we missed you."
+)
+ASK_DRIVER_MESSAGE = (
+    "Hi, the customer for delivery {delivery_id} has asked where it is. "
+    "Could you check on it?"
+)
+CANCEL_MESSAGE = (
+    "Hi, the customer for delivery {delivery_id} has cancelled it. "
+    "Please do not deliver it."
+)
+# The operator types the answer to a query; this one comes from the office
+# guides on carding and safe places.
+QUERY_ANSWER = (
+    "Yes, card it. Wait two minutes, ring or knock, and try the contact number "
+    "first. With no safe place, leave the calling card with the reattempt date "
+    "and scan the parcel as attempted."
 )
 
+# Earlier runs the demo already handled: a driver 15 minutes late on R-04, and
+# a completed and a failed stop on R-03. The inbox items below are still
+# waiting, so their deliveries are left out of this history.
+DELAY_ROUTE = "R-04"
+DELAY_MINUTES = 15
+DELAY_CUSTOMERS = 3
+COMPLETED_DELIVERY = "dl-3298"
+UNSUCCESSFUL_DELIVERY = "dl-8602"
+ASKED_DELIVERY = "dl-6463"
+CANCELLED_DELIVERY = "dl-6566"
 
-# Draft messages for drivers, tied to a run that is already on file.
-# `sent` is 1 once it has gone out, 0 while it is still a draft.
-SEED_ROUTE_MESSAGES = (
-    (
-        "R-01",
-        "Morning Daniel — please call the office before your next stop.",
-        1,
-    ),
-    (
-        "R-02",
-        "Priya, the 3pm collection has moved to 4pm. Adjust your run if needed.",
-        0,
-    ),
-    (
-        "R-03",
-        "Tomasz, there is a new stop at 12 Dock Street after your current drop.",
-        0,
-    ),
-)
+
+def seed_messages(conn: sqlite3.Connection) -> None:
+    """Write both outbound lists the way the app's flows write them.
+
+    A reported delay messages the customers still ahead on that run at their
+    shifted times; a completed and a failed stop message one customer each;
+    and a late, a cancelled and a querying delivery each produce one driver
+    message. Each list is filled only while it is still empty.
+    """
+    # The demo ran a little while ago, so the stamps spread back from now.
+    now = datetime.now(timezone.utc)
+
+    def stamp(minutes_ago: int) -> str:
+        return (now - timedelta(minutes=minutes_ago)).isoformat(timespec="seconds")
+
+    # Anything the inbox is still working on gets its messages from the flow.
+    pending = {
+        code
+        for _, note in SEED_FIELD_REPORTS
+        for code in re.findall(r"dl-\d{4}", note)
+    } | {
+        code
+        for (note,) in SEED_CUSTOMER_ENQUIRIES
+        for code in re.findall(r"dl-\d{4}", note)
+    }
+
+    contacts = {
+        row["id"]: row["contact"]
+        for row in conn.execute("SELECT id, contact FROM deliveries")
+    }
+    if conn.execute("SELECT 1 FROM outbound_messages LIMIT 1").fetchone() is None:
+        customer = [
+            (
+                COMPLETED_MESSAGE.format(delivery_id=COMPLETED_DELIVERY),
+                1,
+                COMPLETED_DELIVERY,
+                45,
+            ),
+            (
+                UNSUCCESSFUL_MESSAGE.format(delivery_id=UNSUCCESSFUL_DELIVERY),
+                0,
+                UNSUCCESSFUL_DELIVERY,
+                38,
+            ),
+        ]
+        stops = conn.execute(
+            "SELECT s.delivery_id, s.eta FROM delivery_stops s"
+            " JOIN route_status rs ON rs.route_id = s.route_id"
+            " WHERE s.route_id = ? AND s.position > rs.current_position"
+            " ORDER BY s.position",
+            (DELAY_ROUTE,),
+        ).fetchall()
+        added = 0
+        for stop in stops:
+            if added >= DELAY_CUSTOMERS:
+                break
+            if stop["delivery_id"] in pending:
+                continue
+            new_time = datetime.fromisoformat(stop["eta"]) + timedelta(
+                minutes=DELAY_MINUTES
+            )
+            customer.append(
+                (
+                    DELAYED_MESSAGE.format(
+                        delivery_id=stop["delivery_id"],
+                        new_time=new_time.strftime("%H:%M"),
+                    ),
+                    1,
+                    stop["delivery_id"],
+                    22,
+                )
+            )
+            added += 1
+        conn.executemany(
+            "INSERT INTO outbound_messages"
+            " (msg, sent, delivery_id, contact, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            [
+                (msg, sent, delivery_id, contacts[delivery_id], stamp(age))
+                for msg, sent, delivery_id, age in customer
+            ],
+        )
+    if conn.execute("SELECT 1 FROM route_messages LIMIT 1").fetchone() is None:
+        staff = {
+            row["route_id"]: row["contact"]
+            for row in conn.execute(
+                "SELECT r.route_id, e.contact FROM routes r"
+                " JOIN employees e"
+                " ON e.name = r.driver AND e.designation = 'Driver'"
+            )
+        }
+        driver = [
+            (ASK_DRIVER_MESSAGE.format(delivery_id=ASKED_DELIVERY), 1, "R-04", 12),
+            (CANCEL_MESSAGE.format(delivery_id=CANCELLED_DELIVERY), 0, "R-05", 6),
+            (QUERY_ANSWER, 1, "R-01", 2),
+        ]
+        conn.executemany(
+            "INSERT INTO route_messages"
+            " (msg, sent, route_id, contact, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            [
+                (msg, sent, route_id, staff[route_id], stamp(age))
+                for msg, sent, route_id, age in driver
+            ],
+        )
 
 
 def _contact(n: int) -> str:
@@ -186,40 +292,7 @@ def seed_all(conn: sqlite3.Connection) -> None:
             "INSERT INTO customer_enquiries (msg) VALUES (?)",
             SEED_CUSTOMER_ENQUIRIES,
         )
-    if conn.execute("SELECT 1 FROM outbound_messages LIMIT 1").fetchone() is None:
-        # The contact is copied from the delivery, so the two keys agree.
-        contacts = {
-            row["id"]: row["contact"]
-            for row in conn.execute("SELECT id, contact FROM deliveries")
-        }
-        conn.executemany(
-            "INSERT INTO outbound_messages (msg, sent, delivery_id, contact)"
-            " VALUES (?, ?, ?, ?)",
-            [
-                (msg, sent, delivery_id, contacts[delivery_id])
-                for delivery_id, msg, sent in SEED_OUTBOUND_MESSAGES
-                if delivery_id in contacts
-            ],
-        )
-    if conn.execute("SELECT 1 FROM route_messages LIMIT 1").fetchone() is None:
-        # The contact is the driver's own number, via the run they own.
-        contacts = {
-            row["route_id"]: row["contact"]
-            for row in conn.execute(
-                "SELECT r.route_id, e.contact FROM routes r"
-                " JOIN employees e"
-                " ON e.name = r.driver AND e.designation = 'Driver'"
-            )
-        }
-        conn.executemany(
-            "INSERT INTO route_messages (msg, sent, route_id, contact)"
-            " VALUES (?, ?, ?, ?)",
-            [
-                (msg, sent, route_id, contacts[route_id])
-                for route_id, msg, sent in SEED_ROUTE_MESSAGES
-                if route_id in contacts
-            ],
-        )
+    seed_messages(conn)
 
 
 def seed_corpus(conn: sqlite3.Connection) -> None:
