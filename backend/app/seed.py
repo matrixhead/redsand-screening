@@ -16,23 +16,23 @@ from .demo_routes import (
     SEED_ROUTE_STATUS,
 )
 
-# Fifteen staff, five of them drivers.
+# Fifteen staff, five of them drivers, each with a work number.
 SEED_EMPLOYEES = (
-    ("Daniel Okafor", "Driver"),
-    ("Priya Nair", "Driver"),
-    ("Tomasz Kowalski", "Driver"),
-    ("Aisha Rahman", "Driver"),
-    ("Liam Brennan", "Driver"),
-    ("Grace Whitfield", "Dispatcher"),
-    ("Marcus Ellery", "Dispatcher"),
-    ("Sofia Romano", "Customer Service"),
-    ("Ben Alderley", "Customer Service"),
-    ("Hana Suzuki", "Operations Manager"),
-    ("Owen Prichard", "Warehouse Operative"),
-    ("Nadia Farouk", "Warehouse Operative"),
-    ("Callum Reidy", "Fleet Coordinator"),
-    ("Elena Petrova", "Billing Clerk"),
-    ("Jonah Mensah", "Depot Supervisor"),
+    ("Daniel Okafor", "Driver", "07700 800001"),
+    ("Priya Nair", "Driver", "07700 800002"),
+    ("Tomasz Kowalski", "Driver", "07700 800003"),
+    ("Aisha Rahman", "Driver", "07700 800004"),
+    ("Liam Brennan", "Driver", "07700 800005"),
+    ("Grace Whitfield", "Dispatcher", "07700 800006"),
+    ("Marcus Ellery", "Dispatcher", "07700 800007"),
+    ("Sofia Romano", "Customer Service", "07700 800008"),
+    ("Ben Alderley", "Customer Service", "07700 800009"),
+    ("Hana Suzuki", "Operations Manager", "07700 800010"),
+    ("Owen Prichard", "Warehouse Operative", "07700 800011"),
+    ("Nadia Farouk", "Warehouse Operative", "07700 800012"),
+    ("Callum Reidy", "Fleet Coordinator", "07700 800013"),
+    ("Elena Petrova", "Billing Clerk", "07700 800014"),
+    ("Jonah Mensah", "Depot Supervisor", "07700 800015"),
 )
 
 # Five fixed runs across the three cities, one driver each.
@@ -91,9 +91,46 @@ SEED_OUTBOUND_MESSAGES = (
 )
 
 
+# Draft messages for drivers, tied to a run that is already on file.
+# `sent` is 1 once it has gone out, 0 while it is still a draft.
+SEED_ROUTE_MESSAGES = (
+    (
+        "R-01",
+        "Morning Daniel — please call the office before your next stop.",
+        1,
+    ),
+    (
+        "R-02",
+        "Priya, the 3pm collection has moved to 4pm. Adjust your run if needed.",
+        0,
+    ),
+    (
+        "R-03",
+        "Tomasz, there is a new stop at 12 Dock Street after your current drop.",
+        0,
+    ),
+)
+
+
 def _contact(n: int) -> str:
     """A demo contact number from the block reserved for fiction."""
     return f"07700 9{n:05d}"
+
+
+def _staff_contact(n: int) -> str:
+    """A work number for a colleague, from its own fictional block."""
+    return f"07700 8{n:05d}"
+
+
+def backfill_employee_contacts(conn: sqlite3.Connection) -> None:
+    """Give a work number to staff seeded before the column existed."""
+    rows = conn.execute(
+        "SELECT id FROM employees WHERE contact IS NULL OR contact = '' ORDER BY id"
+    ).fetchall()
+    conn.executemany(
+        "UPDATE employees SET contact = ? WHERE id = ?",
+        [(_staff_contact(row["id"]), row["id"]) for row in rows],
+    )
 
 
 def backfill_delivery_contacts(conn: sqlite3.Connection) -> None:
@@ -122,7 +159,7 @@ def seed_all(conn: sqlite3.Connection) -> None:
         )
     if conn.execute("SELECT 1 FROM employees LIMIT 1").fetchone() is None:
         conn.executemany(
-            "INSERT INTO employees (name, designation) VALUES (?, ?)",
+            "INSERT INTO employees (name, designation, contact) VALUES (?, ?, ?)",
             SEED_EMPLOYEES,
         )
     if conn.execute("SELECT 1 FROM routes LIMIT 1").fetchone() is None:
@@ -168,6 +205,25 @@ def seed_all(conn: sqlite3.Connection) -> None:
                 if delivery_id in contacts
             ],
         )
+    if conn.execute("SELECT 1 FROM route_messages LIMIT 1").fetchone() is None:
+        # The contact is the driver's own number, via the run they own.
+        contacts = {
+            row["route_id"]: row["contact"]
+            for row in conn.execute(
+                "SELECT r.route_id, e.contact FROM routes r"
+                " JOIN employees e"
+                " ON e.name = r.driver AND e.designation = 'Driver'"
+            )
+        }
+        conn.executemany(
+            "INSERT INTO route_messages (msg, sent, route_id, contact)"
+            " VALUES (?, ?, ?, ?)",
+            [
+                (msg, sent, route_id, contacts[route_id])
+                for route_id, msg, sent in SEED_ROUTE_MESSAGES
+                if route_id in contacts
+            ],
+        )
 
 
 def backfill_stop_coordinates(conn: sqlite3.Connection) -> None:
@@ -196,6 +252,7 @@ def main() -> None:
             "field_reports",
             "customer_enquiries",
             "outbound_messages",
+            "route_messages",
         ):
             count = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
             print(f"{table}: {count} rows")

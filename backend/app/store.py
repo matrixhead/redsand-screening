@@ -8,6 +8,7 @@ from .db import connection
 
 _COLUMNS = "id, data, draft"
 _OUTBOUND_COLUMNS = "id, msg, sent, delivery_id, contact, created_at"
+_ROUTE_MESSAGE_COLUMNS = "id, msg, sent, route_id, contact, created_at"
 
 
 def _now() -> str:
@@ -61,7 +62,7 @@ def list_employees() -> list[dict[str, Any]]:
     """The staff list, grouped by role and then by name."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id, name, designation FROM employees"
+            "SELECT id, name, designation, contact FROM employees"
             " ORDER BY designation, name"
         ).fetchall()
     return [dict(row) for row in rows]
@@ -171,6 +172,85 @@ def update_outbound_message(
                 (*changes.values(), message_id),
             )
     return get_outbound_message(message_id)
+
+
+def list_route_messages(limit: int = 100) -> list[dict[str, Any]]:
+    """Draft and sent messages for drivers, newest first."""
+    with connection() as conn:
+        rows = conn.execute(
+            f"SELECT {_ROUTE_MESSAGE_COLUMNS} FROM route_messages"
+            " ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_route_message(message_id: int) -> dict[str, Any] | None:
+    with connection() as conn:
+        row = conn.execute(
+            f"SELECT {_ROUTE_MESSAGE_COLUMNS} FROM route_messages WHERE id = ?",
+            (message_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def route_on_file(route_id: str) -> bool:
+    """True when the run is already on file."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM routes WHERE route_id = ?", (route_id,)
+        ).fetchone()
+    return row is not None
+
+
+def route_driver_contact(route_id: str) -> str | None:
+    """The driver's work number for a run, when both are on file."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT e.contact FROM routes r"
+            " JOIN employees e"
+            " ON e.name = r.driver AND e.designation = 'Driver'"
+            " WHERE r.route_id = ?",
+            (route_id,),
+        ).fetchone()
+    return row["contact"] if row else None
+
+
+def staff_contact_on_file(contact: str) -> bool:
+    """True when a colleague already holds this contact number."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM employees WHERE contact = ?", (contact,)
+        ).fetchone()
+    return row is not None
+
+
+def create_route_message(
+    route_id: str, contact: str, msg: str
+) -> dict[str, Any]:
+    """Store a hand-written driver message as a draft. Returns the stored row."""
+    with connection() as conn:
+        cursor = conn.execute(
+            "INSERT INTO route_messages (msg, route_id, contact, created_at)"
+            " VALUES (?, ?, ?, ?)",
+            (msg, route_id, contact, _now()),
+        )
+        message_id = cursor.lastrowid
+    return get_route_message(message_id)
+
+
+def update_route_message(
+    message_id: int, changes: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Apply editable fields to a draft driver message."""
+    if changes:
+        assignments = ", ".join(f"{name} = ?" for name in changes)
+        with connection() as conn:
+            conn.execute(
+                f"UPDATE route_messages SET {assignments} WHERE id = ?",
+                (*changes.values(), message_id),
+            )
+    return get_route_message(message_id)
 
 
 def delete_field_report(report_id: int) -> bool:

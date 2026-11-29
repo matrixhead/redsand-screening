@@ -129,6 +129,7 @@ h1 {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.2rem;
   padding: 0.2rem;
   border-radius: var(--radius-sm);
@@ -717,11 +718,12 @@ legend {
 }
 
 @media (max-width: 520px) {
-  .brand span {
+  /* The tabs are the navigation: drop the wordmark so they get the whole bar. */
+  .brand {
     display: none;
   }
 
-  /* Three tabs still share one bar: tighter type keeps every label on a line. */
+  /* Four tabs share one bar: tighter type keeps the labels legible. */
   .tabs a {
     padding: 0.3rem 0.55rem;
     font-size: 0.78rem;

@@ -1,11 +1,14 @@
 import { useRoute } from './router'
 
-// Three screens, three tabs: taking work in, the route board, and customer contact.
+// Four screens, four tabs: taking work in, the route board, driver messages,
+// and customer contact.
 export default function Nav() {
   const route = useRoute()
   const onRoutes = route === '/routes'
+  const onDrivers =
+    route === '/driver-messages' || route.startsWith('/driver-messages/')
   const onRelations = route === '/relations' || route.startsWith('/relations/')
-  const onIntake = !onRoutes && !onRelations
+  const onIntake = !onRoutes && !onDrivers && !onRelations
 
   return (
     <nav className="tabs" aria-label="Sections">
@@ -22,6 +25,13 @@ export default function Nav() {
         aria-current={onRoutes ? 'page' : undefined}
       >
         Routes
+      </a>
+      <a
+        href="#/driver-messages"
+        className={onDrivers ? 'active' : undefined}
+        aria-current={onDrivers ? 'page' : undefined}
+      >
+        Driver messages
       </a>
       <a
         href="#/relations"

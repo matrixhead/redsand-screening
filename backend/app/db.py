@@ -6,6 +6,7 @@ from typing import Iterator
 
 from .seed import (
     backfill_delivery_contacts,
+    backfill_employee_contacts,
     backfill_stop_coordinates,
     seed_all,
 )
@@ -34,11 +35,12 @@ CREATE TABLE IF NOT EXISTS deliveries (
 -- text can always be traced back to who it is for.
 CREATE UNIQUE INDEX IF NOT EXISTS deliveries_contact ON deliveries (contact);
 
--- The office staff, by name and role.
+-- The office staff, by name and role, with a number to reach them on.
 CREATE TABLE IF NOT EXISTS employees (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     name        TEXT NOT NULL,
-    designation TEXT NOT NULL
+    designation TEXT NOT NULL,
+    contact     TEXT NOT NULL DEFAULT ''
 );
 
 -- The fixed runs the office covers, each with the driver who owns it.
@@ -99,6 +101,17 @@ CREATE TABLE IF NOT EXISTS outbound_messages (
     contact     TEXT NOT NULL REFERENCES deliveries (contact),
     created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
 );
+
+-- Messages going out to the driver on a run, shaped like the customer ones.
+-- The contact is the driver's work number from the staff list.
+CREATE TABLE IF NOT EXISTS route_messages (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    msg        TEXT NOT NULL,
+    sent       INTEGER NOT NULL DEFAULT 0,
+    route_id   TEXT NOT NULL REFERENCES routes (route_id),
+    contact    TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
+);
 """
 
 
@@ -129,11 +142,13 @@ def init_db() -> None:
             _mark_quick_notes(conn)
         _add_stop_columns(conn)
         _add_delivery_contact(conn)
+        _add_employee_contact(conn)
         _add_outbound_columns(conn)
         _add_created_at(conn, "field_reports", "id, driver_id, msg")
         _add_created_at(conn, "customer_enquiries", "pk, msg")
         seed_all(conn)
         backfill_delivery_contacts(conn)
+        backfill_employee_contacts(conn)
         backfill_stop_coordinates(conn)
 
 
@@ -167,6 +182,16 @@ def _add_delivery_contact(conn: sqlite3.Connection) -> None:
         )
     elif not info["contact"]["notnull"]:
         _rebuild_deliveries(conn)
+
+
+def _add_employee_contact(conn: sqlite3.Connection) -> None:
+    """Add the phone column to a staff table created before it existed."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(employees)")}
+    if "contact" in columns:
+        return
+    conn.execute(
+        "ALTER TABLE employees ADD COLUMN contact TEXT NOT NULL DEFAULT ''"
+    )
 
 
 def _add_created_at(conn: sqlite3.Connection, table: str, columns: str) -> None:

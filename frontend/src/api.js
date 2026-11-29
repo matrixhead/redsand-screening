@@ -42,6 +42,25 @@ export const updateOutboundMessage = (id, changes) =>
     body: JSON.stringify(changes),
   })
 
+export const listRouteMessages = (limit = 100) =>
+  request(`/api/route-messages?limit=${limit}`)
+
+export const getRouteMessage = (id) => request(`/api/route-messages/${id}`)
+
+export const createRouteMessage = (message) =>
+  request('/api/route-messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(message),
+  })
+
+export const updateRouteMessage = (id, changes) =>
+  request(`/api/route-messages/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
+
 // A suggestion for the textarea, not a write. A 503 means the model is away.
 // `instruction` is the operator's own steer, when they open the small arrow.
 export const rewriteMessage = (msg, instruction) =>

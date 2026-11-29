@@ -22,6 +22,9 @@ from .models import (
     PrefillNote,
     RewriteMessage,
     Route,
+    RouteMessage,
+    RouteMessageCreate,
+    RouteMessageUpdate,
     RouteStatus,
 )
 from .prefill import configure, prefill, warmup
@@ -223,6 +226,105 @@ def update_outbound_message(
 
 def _outbound(row: dict[str, Any]) -> OutboundMessage:
     return OutboundMessage(**{**row, "sent": bool(row["sent"])})
+
+
+@app.get("/api/route-messages", response_model=list[RouteMessage])
+def list_route_messages(
+    limit: int = Query(100, ge=1, le=500),
+) -> list[RouteMessage]:
+    """Draft and sent driver messages, newest first."""
+    return [_route_message(row) for row in store.list_route_messages(limit)]
+
+
+@app.get("/api/route-messages/{message_id}", response_model=RouteMessage)
+def get_route_message(message_id: int) -> RouteMessage:
+    row = store.get_route_message(message_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Route message not found")
+    return _route_message(row)
+
+
+@app.post(
+    "/api/route-messages",
+    response_model=RouteMessage,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_route_message(payload: RouteMessageCreate) -> RouteMessage:
+    """Start a draft by hand. The run must already be on file."""
+    msg = payload.msg.strip()
+    if not msg:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Message cannot be empty")
+
+    route_id = payload.route_id.strip()
+    if not route_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Route cannot be empty")
+    if not store.route_on_file(route_id):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Route {route_id} is not on file",
+        )
+
+    on_file = store.route_driver_contact(route_id)
+    contact = (payload.contact or "").strip() or on_file
+    if not contact:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"No contact on file for route {route_id}",
+        )
+    if on_file and contact != on_file:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Route {route_id} belongs to contact {on_file}",
+        )
+
+    row = store.create_route_message(route_id, contact, msg)
+    return _route_message(row)
+
+
+@app.patch("/api/route-messages/{message_id}", response_model=RouteMessage)
+def update_route_message(
+    message_id: int, payload: RouteMessageUpdate
+) -> RouteMessage:
+    """Edit a draft driver message, or mark it sent. Sent messages are read-only."""
+    existing = store.get_route_message(message_id)
+    if existing is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Route message not found")
+    if existing["sent"]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Message is already sent and cannot be edited"
+        )
+
+    changes: dict[str, Any] = {}
+    if "msg" in payload.model_fields_set:
+        msg = (payload.msg or "").strip()
+        if not msg:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Message cannot be empty")
+        changes["msg"] = msg
+    if "contact" in payload.model_fields_set:
+        contact = (payload.contact or "").strip()
+        if not contact:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Contact cannot be empty")
+        on_file = store.route_driver_contact(existing["route_id"])
+        if on_file:
+            if contact != on_file:
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST,
+                    f"Route {existing['route_id']} belongs to contact {on_file}",
+                )
+        elif not store.staff_contact_on_file(contact):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "Contact is not on file with a driver"
+            )
+        changes["contact"] = contact
+    if payload.sent:
+        changes["sent"] = 1
+
+    row = store.update_route_message(message_id, changes)
+    return _route_message(row if row is not None else existing)
+
+
+def _route_message(row: dict[str, Any]) -> RouteMessage:
+    return RouteMessage(**{**row, "sent": bool(row["sent"])})
 
 
 @app.delete("/api/field-reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT)

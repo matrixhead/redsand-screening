@@ -268,6 +268,9 @@ class Employee(BaseModel):
     name: str
     designation: str
 
+    contact: str = ""
+    """A work number for the colleague, so a driver on the road can be reached."""
+
 
 class Route(BaseModel):
     """Read model for the run list: a fixed route and its driver."""
@@ -339,5 +342,46 @@ class OutboundMessage(BaseModel):
     msg: str
     sent: bool
     delivery_id: str
+    contact: str
+    created_at: str
+
+
+class RouteMessageCreate(_Strict):
+    """POST body for a hand-written message to a run's driver.
+
+    The run is the message's key, so it must already be on file. The contact
+    defaults to the driver's work number from the staff list.
+    """
+
+    route_id: str
+    """The run the message is about. It must be on file."""
+
+    msg: str
+    """The message wording, as the driver will read it."""
+
+    contact: str | None = None
+    """The phone number to send to. Blank means the driver's own number."""
+
+
+class RouteMessageUpdate(_Strict):
+    """PATCH body for a draft driver message."""
+
+    msg: str | None = None
+    """The message wording, as the driver will read it."""
+
+    contact: str | None = None
+    """The phone number to send to. It must be the driver's number on file."""
+
+    sent: bool | None = None
+    """Set true to mark the message as sent. A sent message cannot be changed."""
+
+
+class RouteMessage(BaseModel):
+    """Read model for a driver message, draft or sent, tied to its run."""
+
+    id: int
+    msg: str
+    sent: bool
+    route_id: str
     contact: str
     created_at: str
