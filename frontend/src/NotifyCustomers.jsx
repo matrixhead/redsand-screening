@@ -6,7 +6,13 @@ import {
   listRoutes,
   listRouteStatus,
 } from './api'
-import { DELIVERY_PLACEHOLDER, NEW_TIME_PLACEHOLDER, renderMessage } from './notify'
+import {
+  DEFAULT_TEMPLATE,
+  DELIVERY_PLACEHOLDER,
+  NEW_TIME_PLACEHOLDER,
+  deliveryDueDate,
+  renderMessage,
+} from './notify'
 
 // "route 03" and "R-03" both name the same run.
 function routeInNote(note) {
@@ -31,14 +37,6 @@ function routeForDriver(driver, employees, routes) {
       (route) => route.driver.toLowerCase() === staff.name.toLowerCase(),
     )?.route_id ?? null
   )
-}
-
-// `scheduled_date` is a plain day, so read it as local midnight.
-function dueDate(value) {
-  const date = new Date(`${value}T00:00:00`)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString(undefined, { dateStyle: 'medium' })
 }
 
 // An ETA is local wall-clock, like "2026-11-29 12:10".
@@ -84,6 +82,16 @@ export default function NotifyCustomers({ values, action, onChange }) {
       new Map((data?.deliveries ?? []).map((delivery) => [delivery.id, delivery])),
     [data],
   )
+
+  // The delay wording belongs to this page; coming back from a completed
+  // entry restores it.
+  useEffect(() => {
+    onChange((current) =>
+      current.templateKind === 'delayed'
+        ? current
+        : { ...current, templateKind: 'delayed', template: DEFAULT_TEMPLATE },
+    )
+  }, [onChange])
 
   // A delay affects the rest of the run: find the run (the ticket's delivery
   // sits on one; a driver note names one), then take every stop after the
@@ -227,7 +235,7 @@ export default function NotifyCustomers({ values, action, onChange }) {
                         </span>
                       </label>
                       <small>
-                        Due {dueDate(delivery.scheduled_date)}
+                        Due {deliveryDueDate(delivery.scheduled_date)}
                         {minutes > 0 &&
                           newTimes[delivery.id] &&
                           ` · now ${newTimes[delivery.id]}`}

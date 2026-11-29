@@ -6,6 +6,17 @@ export const NEW_TIME_PLACEHOLDER = '{new_time}'
 export const DEFAULT_TEMPLATE =
   'Hi, your delivery {delivery_id} is now expected around {new_time}. We are sorry for the wait.'
 
+export const DEFAULT_COMPLETED_TEMPLATE =
+  'Hi, your delivery {delivery_id} has been delivered. Thank you.'
+
+// `scheduled_date` is a plain day, so read it as local midnight.
+export function deliveryDueDate(value) {
+  const date = new Date(`${value}T00:00:00`)
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString(undefined, { dateStyle: 'medium' })
+}
+
 export function renderMessage(template, deliveryId, newTime = '') {
   return template
     .replaceAll(DELIVERY_PLACEHOLDER, deliveryId)

@@ -9,6 +9,7 @@ from . import db, store
 from .models import (
     CustomerEnquiry,
     Delivery,
+    DeliveryDelivered,
     DeliveryStop,
     Employee,
     Entry,
@@ -108,6 +109,17 @@ def list_deliveries() -> list[Delivery]:
 def list_delivery_stops() -> list[DeliveryStop]:
     """The planned stops for each run, route by route. Read-only for now."""
     return [DeliveryStop(**row) for row in store.list_delivery_stops()]
+
+
+@app.post("/api/deliveries/{delivery_id}/delivered", response_model=DeliveryDelivered)
+def mark_delivery_delivered(delivery_id: str) -> DeliveryDelivered:
+    """Mark a delivery's stop done and move its run to that stop."""
+    result = store.mark_delivered(delivery_id)
+    if result is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Delivery is not on a run"
+        )
+    return DeliveryDelivered(**result)
 
 
 @app.get("/api/employees", response_model=list[Employee])

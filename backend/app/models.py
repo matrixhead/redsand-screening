@@ -342,6 +342,22 @@ class DeliveryStop(BaseModel):
     lng: float | None = None
     """Longitude of the stop, for drawing the run on the map."""
 
+    delivered_at: str | None = None
+    """When the delivery was marked done, server-stamped. Empty while still due."""
+
+
+class DeliveryDelivered(BaseModel):
+    """What marking a delivery done changed on its stop and run."""
+
+    delivery_id: str
+    route_id: str
+    position: int
+    """The run position the delivery occupies."""
+    status: str
+    """The run's status after the stop moved to this delivery."""
+    delivered_at: str
+    """When the stop was marked delivered."""
+
 
 class RouteStatus(BaseModel):
     """Read model for where a run stands: one row per route, rewritten in place

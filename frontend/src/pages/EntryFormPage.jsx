@@ -7,11 +7,13 @@ import {
   deleteFieldReport,
   getEntry,
   getEntryDataSchema,
+  markDelivered,
   updateEntry,
 } from '../api'
 import { navigate } from '../router'
 import { SEED_KEY } from './EntriesPage'
 import NotifyCustomers from '../NotifyCustomers'
+import NotifyDelivery from '../NotifyDelivery'
 import { DEFAULT_TEMPLATE, renderMessage } from '../notify'
 import SchemaForm from '../SchemaForm'
 import Shell from '../Shell'
@@ -36,8 +38,8 @@ export default function EntryFormPage({ entryId }) {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [onActionPage, setOnActionPage] = useState(false)
-  // The delayed-delivery page's choice: which customers, what to say, and
-  // whether it waits as a draft or goes out now.
+  // The action page's choices: which customers, what to say, and whether it
+  // waits as a draft or goes out now. A completed delivery has one recipient.
   const [action, setAction] = useState({
     mode: 'queue',
     selected: null,
@@ -46,11 +48,15 @@ export default function EntryFormPage({ entryId }) {
     newTimes: {},
     touched: false,
     template: DEFAULT_TEMPLATE,
+    templateKind: 'delayed',
+    recipientId: null,
+    canMark: null,
   })
-  // A notify or run shift that already succeeded must not run again if the
-  // entry write needs a retry.
+  // A notify, run shift or delivered mark that already succeeded must not run
+  // again if the entry write needs a retry.
   const notified = useRef(false)
   const shifted = useRef(false)
+  const marked = useRef(false)
 
   // Leaving without saving drops the hand-off, so the next new entry starts blank.
   useEffect(
@@ -87,17 +93,34 @@ export default function EntryFormPage({ entryId }) {
   }
 
   function save(payload) {
-    // Only a delayed entry has a message action, even if one was prepared
-    // before the kind was changed.
+    // Only a delayed or completed delivery has a message action, even if one
+    // was prepared before the kind was changed.
     const record = payload.data?.kind
       ? payload.data[payload.data.kind]
       : null
     const delaying = record?.kind === 'delivery_delayed'
+    const completing = record?.kind === 'delivery_completed'
+    const completedId = completing
+      ? (payload.data.field_update?.delivery_completed?.delivery_id?.trim() ?? '')
+      : ''
     const selected =
-      delaying && action.mode !== 'none' ? (action.selected ?? []) : []
+      action.mode === 'none'
+        ? []
+        : delaying || completing
+          ? (action.selected ?? [])
+          : []
 
     if (delaying && action.mode !== 'none' && action.selected === null) {
       setSaveError('Still loading the affected deliveries. Try again in a moment.')
+      return
+    }
+
+    if (
+      completing &&
+      completedId &&
+      action.recipientId !== completedId
+    ) {
+      setSaveError('Still loading the delivery. Try again in a moment.')
       return
     }
 
@@ -109,18 +132,24 @@ export default function EntryFormPage({ entryId }) {
     setSaving(true)
     setSaveError(null)
 
-    // The delayed run moves first: a failure leaves the entry untouched, so a
-    // retry starts from the same place.
+    // The delayed run moves, or the delivery is marked done, before anything
+    // else: a failure leaves the entry untouched, so a retry starts from the
+    // same place.
     const shouldShift =
       delaying && action.minutes > 0 && Boolean(action.routeId)
-    const shift =
-      shouldShift && !shifted.current
-        ? delayRoute(action.routeId, action.minutes)
+    const shouldMark =
+      completing && Boolean(completedId) && action.canMark === true
+    const doMark = shouldMark && !marked.current
+    const before = shouldShift
+      ? delayRoute(action.routeId, action.minutes)
+      : doMark
+        ? markDelivered(completedId)
         : Promise.resolve(null)
 
-    shift
+    before
       .then(() => {
         if (shouldShift) shifted.current = true
+        if (doMark) marked.current = true
         if (selected.length === 0 || notified.current) return null
         return createOutboundMessages(
           selected.map((deliveryId) => ({
@@ -128,7 +157,7 @@ export default function EntryFormPage({ entryId }) {
             msg: renderMessage(
               action.template,
               deliveryId,
-              action.newTimes?.[deliveryId],
+              delaying ? action.newTimes?.[deliveryId] : undefined,
             ),
           })),
           action.mode === 'send',
@@ -211,13 +240,22 @@ export default function EntryFormPage({ entryId }) {
           onCancel={() => navigate('/')}
           readOnly={readOnly}
           onStepChange={setOnActionPage}
-          pageContent={(values) => (
-            <NotifyCustomers
-              values={values}
-              action={action}
-              onChange={setAction}
-            />
-          )}
+          pageContent={(values) => {
+            const record = values.kind ? values[values.kind] : null
+            return record?.kind === 'delivery_completed' ? (
+              <NotifyDelivery
+                values={values}
+                action={action}
+                onChange={setAction}
+              />
+            ) : (
+              <NotifyCustomers
+                values={values}
+                action={action}
+                onChange={setAction}
+              />
+            )
+          }}
         />
       )}
 

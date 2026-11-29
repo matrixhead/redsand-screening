@@ -42,7 +42,8 @@ def list_delivery_stops() -> list[dict[str, Any]]:
     """The planned stops, route by route in the order the driver works them."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id, delivery_id, route_id, location, eta, position, lat, lng"
+            "SELECT id, delivery_id, route_id, location, eta, position, lat, lng,"
+            " delivered_at"
             " FROM delivery_stops ORDER BY route_id, position"
         ).fetchall()
     return [dict(row) for row in rows]
@@ -100,6 +101,74 @@ def delay_route(route_id: str, minutes_late: int) -> int | None:
             (_now(), route_id),
         )
     return len(rows)
+
+
+def mark_delivered(delivery_id: str) -> dict[str, Any] | None:
+    """Mark a delivery's stop done and move its run to that stop.
+
+    The stamp is only written once, so re-processing the same report keeps the
+    first time. The run moves forward to the stop, never backwards, and turns
+    complete when that stop is the last one. Returns None when the delivery is
+    not on a run.
+    """
+    with connection() as conn:
+        stop = conn.execute(
+            "SELECT id, route_id, position FROM delivery_stops"
+            " WHERE delivery_id = ? ORDER BY position LIMIT 1",
+            (delivery_id,),
+        ).fetchone()
+        if stop is None:
+            return None
+
+        stamp = _now()
+        conn.execute(
+            "UPDATE delivery_stops SET delivered_at = COALESCE(delivered_at, ?)"
+            " WHERE id = ?",
+            (stamp, stop["id"]),
+        )
+        delivered_at = conn.execute(
+            "SELECT delivered_at FROM delivery_stops WHERE id = ?", (stop["id"],)
+        ).fetchone()["delivered_at"]
+
+        status = conn.execute(
+            "SELECT status, current_position FROM route_status WHERE route_id = ?",
+            (stop["route_id"],),
+        ).fetchone()
+        last = conn.execute(
+            "SELECT MAX(position) AS position FROM delivery_stops WHERE route_id = ?",
+            (stop["route_id"],),
+        ).fetchone()
+        current = status["current_position"] if status else 0
+        position = max(stop["position"], current)
+        at_end = last is not None and position >= last["position"]
+        if at_end:
+            next_status = "complete"
+        elif status:
+            next_status = status["status"]
+        else:
+            next_status = "en_route"
+
+        if status is None:
+            conn.execute(
+                "INSERT INTO route_status"
+                " (route_id, status, current_position, updated_at)"
+                " VALUES (?, ?, ?, ?)",
+                (stop["route_id"], next_status, position, stamp),
+            )
+        elif position > current or next_status != status["status"]:
+            conn.execute(
+                "UPDATE route_status SET status = ?, current_position = ?,"
+                " updated_at = ? WHERE route_id = ?",
+                (next_status, position, stamp, stop["route_id"]),
+            )
+
+    return {
+        "delivery_id": delivery_id,
+        "route_id": stop["route_id"],
+        "position": position,
+        "status": next_status,
+        "delivered_at": delivered_at,
+    }
 
 
 def list_employees() -> list[dict[str, Any]]:
