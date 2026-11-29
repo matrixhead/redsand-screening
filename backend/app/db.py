@@ -121,6 +121,39 @@ CREATE TABLE IF NOT EXISTS internal_corpus (
     name   TEXT NOT NULL,
     corpus TEXT NOT NULL DEFAULT ''
 );
+
+-- Search-facing notes for a reference document: a short summary, the words
+-- people use for it, and the questions it answers. Generated once; a finding
+-- aid only, never treated as policy.
+CREATE TABLE IF NOT EXISTS corpus_enrichment (
+    corpus_id INTEGER PRIMARY KEY REFERENCES internal_corpus (id) ON DELETE CASCADE,
+    summary   TEXT NOT NULL DEFAULT '',
+    keywords  TEXT NOT NULL DEFAULT '[]',
+    questions TEXT NOT NULL DEFAULT '[]'
+);
+
+-- One embedding per chunk of a document, normalised and packed as float32.
+-- `text` is the exact chunk that produced the vector, so a hit can quote it.
+-- `hash` covers the whole chunk set, so an unchanged document is not re-embedded.
+CREATE TABLE IF NOT EXISTS corpus_vectors (
+    corpus_id INTEGER NOT NULL REFERENCES internal_corpus (id) ON DELETE CASCADE,
+    model     TEXT NOT NULL,
+    hash      TEXT NOT NULL,
+    chunk     INTEGER NOT NULL,
+    dim       INTEGER NOT NULL,
+    text      TEXT NOT NULL,
+    vector    BLOB NOT NULL,
+    PRIMARY KEY (corpus_id, model, chunk)
+);
+
+-- Keyword search beside the vectors. Porter stemming lets "delivering" find
+-- "delivery"; the body holds the document and its enrichment.
+CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(
+    corpus_id UNINDEXED,
+    name,
+    body,
+    tokenize = 'porter'
+);
 """
 
 
@@ -147,6 +180,8 @@ def init_db() -> None:
         if _has_note_column(conn):
             _fold_note_into_data(conn)
         conn.executescript(SCHEMA)
+        if _upgrade_corpus_vectors(conn):
+            conn.executescript(SCHEMA)
         if _add_draft_column(conn):
             _mark_quick_notes(conn)
         _add_stop_columns(conn)
@@ -163,6 +198,15 @@ def init_db() -> None:
 
 def _has_note_column(conn: sqlite3.Connection) -> bool:
     return any(row["name"] == "note" for row in conn.execute("PRAGMA table_info(entries)"))
+
+
+def _upgrade_corpus_vectors(conn: sqlite3.Connection) -> bool:
+    """Rebuild the vector table if it predates the chunk text it quotes."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(corpus_vectors)")}
+    if "text" in columns:
+        return False
+    conn.execute("DROP TABLE corpus_vectors")
+    return True
 
 
 def _add_draft_column(conn: sqlite3.Connection) -> bool:

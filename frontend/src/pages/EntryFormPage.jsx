@@ -22,6 +22,7 @@ import NotifyDriver from '../NotifyDriver'
 import { DEFAULT_TEMPLATE, renderMessage } from '../notify'
 import SchemaForm from '../SchemaForm'
 import Shell from '../Shell'
+import CorpusPane from '../CorpusPane'
 
 // A raw feed item waits here until the operator saves or leaves the form.
 function readSeed(entryId) {
@@ -345,6 +346,14 @@ export default function EntryFormPage({ entryId }) {
                 onChange={setAction}
               />
             )
+          }}
+          sideContent={(values) => {
+            const record = values.kind ? values[values.kind] : null
+            const answering =
+              values.kind === 'field_update' && record?.kind === 'query'
+            return answering ? (
+              <CorpusPane question={record?.query?.query?.trim() ?? ''} />
+            ) : null
           }}
         />
       )}

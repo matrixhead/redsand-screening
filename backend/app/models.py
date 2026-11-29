@@ -479,3 +479,27 @@ class RouteMessage(BaseModel):
     route_id: str
     contact: str
     created_at: str
+
+
+class CorpusDocument(BaseModel):
+    """A reference document as the operator reads it on screen."""
+
+    id: int
+    name: str
+    corpus: str
+    summary: str = ""
+    keywords: list[str] = Field(default_factory=list)
+    questions: list[str] = Field(default_factory=list)
+
+
+class CorpusHit(BaseModel):
+    """One reference document offered as the answer to a question."""
+
+    id: int
+    name: str
+    snippet: str
+    """The most relevant passage, for the operator to recognise the document."""
+    score: float
+    summary: str = ""
+    keywords: list[str] = Field(default_factory=list)
+    questions: list[str] = Field(default_factory=list)

@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, store
 from .models import (
+    CorpusDocument,
+    CorpusHit,
     CustomerEnquiry,
     Delivery,
     DeliveryDelivered,
@@ -34,6 +36,7 @@ from .models import (
 )
 from .prefill import configure, prefill, warmup
 from .rewrite import rewrite
+from .search import search as search_corpus
 
 
 @asynccontextmanager
@@ -59,6 +62,24 @@ app.add_middleware(
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/internal-corpus/search", response_model=list[CorpusHit])
+def find_internal_corpus(
+    q: str = Query(min_length=1, max_length=200),
+    limit: int = Query(5, ge=1, le=20),
+) -> list[dict[str, Any]]:
+    """Find the reference documents that best answer a question."""
+    return search_corpus(q, limit)
+
+
+@app.get("/api/internal-corpus/{corpus_id}", response_model=CorpusDocument)
+def read_internal_corpus(corpus_id: int) -> dict[str, Any]:
+    """The whole document, so it can be read before it is quoted."""
+    document = store.get_internal_corpus(corpus_id)
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such document")
+    return document
 
 
 @app.get("/api/schema/entry-data")

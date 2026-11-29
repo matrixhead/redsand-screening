@@ -5,6 +5,7 @@ comes up with something to look at and a working one is never disturbed.
 Run `python -m app.seed` to apply them without starting the server.
 """
 
+import json
 import sqlite3
 
 # The deliveries, their planned stops and the live run statuses are generated
@@ -15,6 +16,8 @@ from .demo_routes import (
     SEED_DELIVERY_STOPS,
     SEED_ROUTE_STATUS,
 )
+from .corpus_docs import DOCS as SEED_CORPUS
+from .corpus_enrichment import ENRICHMENT
 
 # Fifteen staff, five of them drivers, each with a work number.
 SEED_EMPLOYEES = (
@@ -146,6 +149,7 @@ def backfill_delivery_contacts(conn: sqlite3.Connection) -> None:
 
 def seed_all(conn: sqlite3.Connection) -> None:
     """Fill whichever reference tables are still empty."""
+    seed_corpus(conn)
     if conn.execute("SELECT 1 FROM deliveries LIMIT 1").fetchone() is None:
         conn.executemany(
             "INSERT INTO deliveries (id, address, scheduled_date, contact)"
@@ -226,6 +230,27 @@ def seed_all(conn: sqlite3.Connection) -> None:
         )
 
 
+def seed_corpus(conn: sqlite3.Connection) -> None:
+    """Install the reference documents and their search notes, once."""
+    conn.executemany(
+        "INSERT OR IGNORE INTO internal_corpus (id, name, corpus) VALUES (?, ?, ?)",
+        SEED_CORPUS,
+    )
+    conn.executemany(
+        "INSERT OR REPLACE INTO corpus_enrichment"
+        " (corpus_id, summary, keywords, questions) VALUES (?, ?, ?, ?)",
+        [
+            (
+                corpus_id,
+                row["summary"],
+                json.dumps(row["keywords"]),
+                json.dumps(row["questions"]),
+            )
+            for corpus_id, row in ENRICHMENT.items()
+        ],
+    )
+
+
 def backfill_stop_coordinates(conn: sqlite3.Connection) -> None:
     """Give map coordinates to stops stored before the map existed."""
     for stop in SEED_DELIVERY_STOPS:
@@ -253,6 +278,9 @@ def main() -> None:
             "customer_enquiries",
             "outbound_messages",
             "route_messages",
+            "internal_corpus",
+            "corpus_enrichment",
+            "corpus_vectors",
         ):
             count = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
             print(f"{table}: {count} rows")

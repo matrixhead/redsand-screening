@@ -111,6 +111,14 @@ export const getEntry = (id) => request(`/api/entries/${id}`)
 
 export const getEntryDataSchema = () => request('/api/schema/entry-data')
 
+// Reference documents: a search over the office's guides, and one whole guide.
+export const searchCorpus = (q, limit = 5) =>
+  request(
+    `/api/internal-corpus/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+  )
+
+export const getCorpusDocument = (id) => request(`/api/internal-corpus/${id}`)
+
 // A proposal, not a write. Returns `{data: {}}` when the assistant is unavailable.
 // `kind` and `record` are the choices already on the form, so it need not guess.
 export const prefillNote = (note, kind, record) =>

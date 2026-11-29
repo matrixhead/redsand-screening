@@ -531,6 +531,168 @@ legend {
   color: var(--ink-faint);
 }
 
+/* The answer page: the form on the left, reference search in its own pane. */
+.form-with-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.form-with-side > .panel {
+  margin-bottom: 0;
+}
+
+/* The pair needs more room than a single-column form. */
+.page.narrow:has(.form-with-side) {
+  max-width: 64rem;
+}
+
+.corpus-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.55rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.corpus-pane > * {
+  min-width: 0;
+}
+
+.corpus-pane h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.corpus-pane h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.corpus-pane p {
+  margin: 0;
+}
+
+.corpus-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+}
+
+.corpus-search input {
+  min-width: 0;
+}
+
+.corpus-hits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.corpus-hit {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  font: inherit;
+  white-space: normal;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  cursor: pointer;
+}
+
+.corpus-hit strong,
+.corpus-hit small {
+  display: block;
+}
+
+.corpus-hit small {
+  display: -webkit-box;
+  margin-top: 0.15rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.corpus-hit:hover {
+  border-color: var(--ink-faint);
+  background: var(--surface);
+}
+
+.corpus-hit small {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.corpus-doc {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+
+.corpus-back {
+  justify-self: start;
+  padding: 0;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.corpus-back:hover {
+  color: var(--ink);
+}
+
+.corpus-text {
+  max-height: 22rem;
+  padding-right: 0.25rem;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+
+.corpus-text p {
+  margin: 0 0 0.5rem;
+}
+
+.corpus-text p:last-child {
+  margin-bottom: 0;
+}
+
+.corpus-note {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.corpus-note summary {
+  cursor: pointer;
+}
+
+.corpus-note p,
+.corpus-note ul {
+  margin: 0.35rem 0 0;
+}
+
+.corpus-note ul {
+  padding-left: 1rem;
+}
+
+.corpus-keywords {
+  color: var(--ink-faint);
+}
+
 .preview {
   display: grid;
   align-content: start;
@@ -787,6 +949,15 @@ legend {
   .page {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+
+  .form-with-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .corpus-text {
+    max-height: none;
+    overflow: visible;
   }
 
   .map {

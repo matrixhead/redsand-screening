@@ -181,6 +181,29 @@ def mark_failed(delivery_id: str) -> dict[str, Any] | None:
     return _close_stop(delivery_id, "failed_at")
 
 
+def get_internal_corpus(corpus_id: int) -> dict[str, Any] | None:
+    """One reference document, with the notes generated for search."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT c.id, c.name, c.corpus,"
+            " e.summary, e.keywords, e.questions"
+            " FROM internal_corpus c"
+            " LEFT JOIN corpus_enrichment e ON e.corpus_id = c.id"
+            " WHERE c.id = ?",
+            (corpus_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "corpus": row["corpus"],
+        "summary": row["summary"] or "",
+        "keywords": json.loads(row["keywords"] or "[]"),
+        "questions": json.loads(row["questions"] or "[]"),
+    }
+
+
 def list_employees() -> list[dict[str, Any]]:
     """The staff list, grouped by role and then by name."""
     with connection() as conn:

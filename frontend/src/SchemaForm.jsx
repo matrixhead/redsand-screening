@@ -119,6 +119,7 @@ export default function SchemaForm({
   onCancel,
   readOnly = false,
   pageContent = null,
+  sideContent = null,
   onStepChange = null,
 }) {
   const kinds = kindValues(schema)
@@ -203,7 +204,10 @@ export default function SchemaForm({
     onSubmit({ data: toPayload(values, schema) })
   }
 
-  return (
+  // One form, with an optional second pane beside it. The pane is a sibling of
+  // the form, never inside it, so it can hold its own controls.
+  const side = !firstPage ? sideContent?.(values) ?? null : null
+  const form = (
     <form className="panel" onSubmit={submit}>
       {firstPage && values.created_at && (
         <p className="hint">Created {new Date(values.created_at).toLocaleString()}</p>
@@ -271,5 +275,14 @@ export default function SchemaForm({
         </button>
       </div>
     </form>
+  )
+
+  return side ? (
+    <div className="form-with-side">
+      {form}
+      {side}
+    </div>
+  ) : (
+    form
   )
 }

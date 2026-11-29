@@ -6,6 +6,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 BUILD=b12823
 MODEL=LFM2.5-350M-Q4_K_M.gguf
+EMBED=bge-small-en-v1.5-q8_0.gguf
 
 mkdir -p "$HERE/bin" "$HERE/models"
 
@@ -21,6 +22,13 @@ if [ ! -f "$HERE/models/$MODEL" ]; then
   curl -fL --progress-bar \
     "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/$MODEL" \
     -o "$HERE/models/$MODEL"
+fi
+
+if [ ! -f "$HERE/models/$EMBED" ]; then
+  echo "fetching $EMBED"
+  curl -fL --progress-bar \
+    "https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/$EMBED" \
+    -o "$HERE/models/$EMBED"
 fi
 
 echo "ready: $HERE/bin/llama-server"
