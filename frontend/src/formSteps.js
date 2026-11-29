@@ -5,6 +5,7 @@ const PAGED = new Set([
   'field_update.delivery_delayed',
   'field_update.delivery_completed',
   'field_update.unsuccessful_delivery',
+  'field_update.query',
   'customer_ticket.delivery_delayed',
   'customer_ticket.cancellation_request',
 ])

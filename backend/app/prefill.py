@@ -36,7 +36,9 @@ cannot be answered at all, the records it was about are offered together and
 Two things are deliberately not left to the model. It is never asked for
 `note`, which is the operator's own text, nor told about fields the server owns,
 such as the creation time. And a value is only kept when the note itself says
-it, so a note that states nothing yields nothing.
+it, so a note that states nothing yields nothing. A question is spotted by its
+own shape, and the model is told so rather than asked to notice it; the model
+still writes the field.
 """
 
 import copy
@@ -214,6 +216,27 @@ HEAD = (
 ASK_KIND = "Which kind of record is this note? Answer with one."
 ASK_RECORD = "Which record does this note describe? Answer with one."
 
+# A note that asks something. The question mark is the sure sign; a note that
+# opens with a question word usually asks one too. Plain "do" and "did" are
+# left out: they open instructions ("Do not deliver 2580") as often as not.
+_QUESTION = re.compile(
+    r"^(how|what|when|where|which|who|whom|whose|why"
+    r"|can|could|should|would|will|is|are|may|might)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_question(text: str) -> bool:
+    """Whether the note reads as a question. Only a hint for the model."""
+    text = text.strip()
+    if "?" in text:
+        return True
+    match = _QUESTION.match(text)
+    if match is None:
+        return False
+    # "Will not deliver 2580" is an instruction, not a question.
+    return not text[match.end() :].lstrip().lower().startswith("not")
+
 
 def _choose(note: str, question: str, records: dict[str, str]) -> str | None:
     """Ask which one of `records` the note is about, and return its name.
@@ -348,9 +371,19 @@ def prefill(
 
     path = [name]
     node = _resolve(_SCHEMA["properties"][name], _SCHEMA)
+    # A question needs no reading: its record keeps the note itself. The code
+    # picks that record, then tells the model what it is looking at; the model
+    # still writes the field.
+    question = name == "field_update" and _is_question(text)
+    copying = False
     while records := _records(node):
         # The operator's choice at the first level, then the assistant's below.
-        chosen = record if record in records else _choose(text, ASK_RECORD, records)
+        chosen = record if record in records else None
+        if chosen is None and question and "query" in records:
+            chosen = "query"
+            copying = True
+        if chosen is None:
+            chosen = _choose(text, ASK_RECORD, records)
         if chosen is None:
             break
         path.append(chosen)
@@ -359,7 +392,12 @@ def prefill(
 
     try:
         schema = _branch_response(path)
-        system = HEAD + "\n".join(_guide(schema, name))
+        system = HEAD
+        if copying:
+            system += (
+                "The note is a question. Copy it word for word into query.\n\n"
+            )
+        system += "\n".join(_guide(schema, name))
         proposal = _chat(schema).invoke([SystemMessage(system), HumanMessage(text)])
     except Exception:
         return {}

@@ -17,10 +17,11 @@ Nesting, one level at a time:
       kind: "field_update" | "customer_ticket"
       created_at: str
       field_update: FieldUpdate
-        kind: "delivery_completed" | "unsuccessful_delivery" | "delivery_delayed"
+        kind: "delivery_completed" | "unsuccessful_delivery" | "delivery_delayed" | "query"
         delivery_completed: DeliveryCompleted
         unsuccessful_delivery: UnsuccessfulDelivery
         delivery_delayed: DelayedDelivery
+        query: Query
       customer_ticket: CustomerTicket
         kind: "delivery_delayed" | "cancellation_request"
         delivery_delayed: DeliveryDelayed
@@ -54,7 +55,7 @@ Kind = Literal["field_update", "customer_ticket"]
 
 # The records inside a kind. They are alternatives: picking one hides the rest.
 ReportKind = Literal[
-    "delivery_completed", "unsuccessful_delivery", "delivery_delayed"
+    "delivery_completed", "unsuccessful_delivery", "delivery_delayed", "query"
 ]
 TicketKind = Literal["delivery_delayed", "cancellation_request"]
 
@@ -105,6 +106,13 @@ class DelayedDelivery(_Strict):
     """Why it is late, in the driver's own words: traffic, a flat tyre, a long stop."""
 
 
+class Query(_Strict):
+    """A question the driver needs answered before they can carry on."""
+
+    query: str | None = None
+    """The driver's question, copied word for word from their note. Never rewrite it."""
+
+
 class FieldUpdate(_Strict):
     """Use for anything a driver reports on the road, including failed attempts."""
 
@@ -124,6 +132,9 @@ class FieldUpdate(_Strict):
 
     delivery_delayed: DelayedDelivery | None = None
     """Use when the driver says a delivery or run is running late."""
+
+    query: Query | None = None
+    """Use when the driver asks a question and needs an answer."""
 
 
 class DeliveryDelayed(_Strict):

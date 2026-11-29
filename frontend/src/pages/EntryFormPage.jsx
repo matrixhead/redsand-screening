@@ -15,6 +15,7 @@ import {
 } from '../api'
 import { navigate } from '../router'
 import { SEED_KEY } from './EntriesPage'
+import AnswerQuery from '../AnswerQuery'
 import NotifyCustomers from '../NotifyCustomers'
 import NotifyDelivery from '../NotifyDelivery'
 import NotifyDriver from '../NotifyDriver'
@@ -118,6 +119,7 @@ export default function EntryFormPage({ entryId }) {
     const finishing =
       record?.kind === 'delivery_completed' ||
       record?.kind === 'unsuccessful_delivery'
+    const answering = !ticket && record?.kind === 'query'
     const failed = record?.kind === 'unsuccessful_delivery'
     const outcomeId = finishing ? (reported?.delivery_id?.trim() ?? '') : ''
     const selected =
@@ -137,6 +139,11 @@ export default function EntryFormPage({ entryId }) {
       return
     }
 
+    if (answering && action.mode !== 'none' && action.driverRouteId === null) {
+      setSaveError('Still loading the driver. Try again in a moment.')
+      return
+    }
+
     if (finishing && outcomeId && action.recipientId !== outcomeId) {
       setSaveError('Still loading the delivery. Try again in a moment.')
       return
@@ -149,6 +156,11 @@ export default function EntryFormPage({ entryId }) {
 
     if (driving && action.mode !== 'none' && action.driverRouteId && !action.template.trim()) {
       setSaveError('Write a message before processing.')
+      return
+    }
+
+    if (answering && action.mode !== 'none' && action.driverRouteId && !action.template.trim()) {
+      setSaveError('Write an answer before processing.')
       return
     }
 
@@ -172,6 +184,10 @@ export default function EntryFormPage({ entryId }) {
       ? (reported?.delivery_id?.trim() ?? '')
       : ''
     const sendDriverNow = action.mode === 'send'
+    const shouldAnswer =
+      answering && action.mode !== 'none' && Boolean(action.driverRouteId)
+    const doAnswer = shouldAnswer && !messaged.current
+    const answerText = shouldAnswer ? action.template.trim() : ''
     const before = shouldShift
       ? delayRoute(action.routeId, action.minutes)
       : doMark
@@ -187,13 +203,22 @@ export default function EntryFormPage({ entryId }) {
                 ? updateRouteMessage(message.id, { sent: true })
                 : message,
             )
-          : Promise.resolve(null)
+          : doAnswer
+            ? createRouteMessage({
+                route_id: action.driverRouteId,
+                msg: answerText,
+              }).then((message) =>
+                sendDriverNow
+                  ? updateRouteMessage(message.id, { sent: true })
+                  : message,
+              )
+            : Promise.resolve(null)
 
     before
       .then(() => {
         if (shouldShift) shifted.current = true
         if (doMark) marked.current = true
-        if (doMessageDriver) messaged.current = true
+        if (doMessageDriver || doAnswer) messaged.current = true
         if (selected.length === 0 || notified.current) return null
         return createOutboundMessages(
           selected.map((deliveryId) => ({
@@ -293,6 +318,8 @@ export default function EntryFormPage({ entryId }) {
               values.kind === 'customer_ticket' &&
               (record?.kind === 'delivery_delayed' ||
                 record?.kind === 'cancellation_request')
+            const answering =
+              values.kind === 'field_update' && record?.kind === 'query'
             return oneCustomer ? (
               <NotifyDelivery
                 values={values}
@@ -301,6 +328,12 @@ export default function EntryFormPage({ entryId }) {
               />
             ) : oneDriver ? (
               <NotifyDriver
+                values={values}
+                action={action}
+                onChange={setAction}
+              />
+            ) : answering ? (
+              <AnswerQuery
                 values={values}
                 action={action}
                 onChange={setAction}
