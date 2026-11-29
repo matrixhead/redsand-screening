@@ -88,7 +88,8 @@ def list_field_reports(limit: int = 100) -> list[dict[str, Any]]:
     """Raw field reports, newest first."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id, driver_id, msg FROM field_reports ORDER BY id DESC LIMIT ?",
+            "SELECT id, driver_id, msg, created_at FROM field_reports"
+            " ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
     return [dict(row) for row in rows]
@@ -98,7 +99,19 @@ def list_customer_enquiries(limit: int = 100) -> list[dict[str, Any]]:
     """Raw customer enquiries, newest first."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT pk, msg FROM customer_enquiries ORDER BY pk DESC LIMIT ?",
+            "SELECT pk, msg, created_at FROM customer_enquiries"
+            " ORDER BY pk DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_outbound_messages(limit: int = 100) -> list[dict[str, Any]]:
+    """Messages queued for customers, newest first."""
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT id, msg, sent, delivery_id, contact, created_at"
+            " FROM outbound_messages ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
     return [dict(row) for row in rows]

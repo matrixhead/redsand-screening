@@ -275,6 +275,7 @@ class FieldReport(BaseModel):
     id: int
     driver_id: int
     msg: str
+    created_at: str
 
 
 class CustomerEnquiry(BaseModel):
@@ -282,3 +283,15 @@ class CustomerEnquiry(BaseModel):
 
     pk: int
     msg: str
+    created_at: str
+
+
+class OutboundMessage(BaseModel):
+    """Read model for a message queued for a customer, tied to its delivery."""
+
+    id: int
+    msg: str
+    sent: bool
+    delivery_id: str
+    contact: str
+    created_at: str

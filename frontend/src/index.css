@@ -153,6 +153,42 @@ h1 {
   color: #fff;
 }
 
+/* Sub-tabs: sections inside one page, quieter than the main bar. */
+
+.subtabs {
+  display: flex;
+  gap: 0.2rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.subtabs button {
+  padding: 0.45rem 0.85rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.subtabs button:hover {
+  color: var(--ink);
+}
+
+/* The shared button hover fills dark; sub-tabs stay quiet and just darken. */
+.subtabs button:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+}
+
+.subtabs button[aria-selected='true'],
+.subtabs button[aria-selected='true']:hover:not(:disabled) {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
 /* ---- Controls ---- */
 
 button,
@@ -405,6 +441,11 @@ legend {
   color: var(--ink-faint);
 }
 
+.entries .stamp {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+
 .feed {
   display: flex;
   flex-direction: column;
@@ -565,6 +606,13 @@ legend {
 @media (max-width: 520px) {
   .brand span {
     display: none;
+  }
+
+  /* Three tabs still share one bar: tighter type keeps every label on a line. */
+  .tabs a {
+    padding: 0.3rem 0.55rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
   }
 
   /* Two facts on the first row, the longer one centred beneath them. */

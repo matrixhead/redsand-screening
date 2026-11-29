@@ -1,16 +1,18 @@
 import { useRoute } from './router'
 
-// Two screens, two tabs: taking work in, and the route board.
+// Three screens, three tabs: taking work in, the route board, and customer contact.
 export default function Nav() {
   const route = useRoute()
   const onRoutes = route === '/routes'
+  const onRelations = route === '/relations'
+  const onIntake = !onRoutes && !onRelations
 
   return (
     <nav className="tabs" aria-label="Sections">
       <a
         href="#/"
-        className={onRoutes ? undefined : 'active'}
-        aria-current={onRoutes ? undefined : 'page'}
+        className={onIntake ? 'active' : undefined}
+        aria-current={onIntake ? 'page' : undefined}
       >
         Intake
       </a>
@@ -20,6 +22,13 @@ export default function Nav() {
         aria-current={onRoutes ? 'page' : undefined}
       >
         Routes
+      </a>
+      <a
+        href="#/relations"
+        className={onRelations ? 'active' : undefined}
+        aria-current={onRelations ? 'page' : undefined}
+      >
+        Customer relations
       </a>
     </nav>
   )

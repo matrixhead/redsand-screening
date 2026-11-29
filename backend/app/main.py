@@ -16,6 +16,7 @@ from .models import (
     EntryData,
     EntryUpdate,
     FieldReport,
+    OutboundMessage,
     PrefillNote,
     Route,
     RouteStatus,
@@ -118,6 +119,17 @@ def list_customer_enquiries(
 ) -> list[CustomerEnquiry]:
     """Raw customer enquiries, newest first. Read-only for now."""
     return [CustomerEnquiry(**row) for row in store.list_customer_enquiries(limit)]
+
+
+@app.get("/api/outbound-messages", response_model=list[OutboundMessage])
+def list_outbound_messages(
+    limit: int = Query(100, ge=1, le=500),
+) -> list[OutboundMessage]:
+    """Queued and sent customer messages, newest first. Read-only for now."""
+    return [
+        OutboundMessage(**{**row, "sent": bool(row["sent"])})
+        for row in store.list_outbound_messages(limit)
+    ]
 
 
 @app.delete("/api/field-reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT)

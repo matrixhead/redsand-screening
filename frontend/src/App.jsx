@@ -1,5 +1,6 @@
 import EntriesPage from './pages/EntriesPage'
 import EntryFormPage from './pages/EntryFormPage'
+import RelationsPage from './pages/RelationsPage'
 import RoutesPage from './pages/RoutesPage'
 import { useRoute } from './router'
 
@@ -13,6 +14,7 @@ function App() {
   }
   if (route === '/new') return <EntryFormPage />
   if (route === '/routes') return <RoutesPage />
+  if (route === '/relations') return <RelationsPage />
 
   return <EntriesPage />
 }

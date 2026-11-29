@@ -70,6 +70,27 @@ SEED_CUSTOMER_ENQUIRIES = (
 )
 
 
+# Messages queued for customers, tied to a delivery that is already on file.
+# `sent` is 1 once it has gone out, 0 while the office still has it queued.
+SEED_OUTBOUND_MESSAGES = (
+    (
+        "5521",
+        "Good morning — your parcel is out for delivery today, between 10am and 12pm.",
+        1,
+    ),
+    (
+        "4412",
+        "We have your note about a later drop-off. Your driver will aim for after 5pm.",
+        0,
+    ),
+    (
+        "7788",
+        "Your delivery is running about 30 minutes behind. Sorry for the wait.",
+        0,
+    ),
+)
+
+
 def _contact(n: int) -> str:
     """A demo contact number from the block reserved for fiction."""
     return f"07700 9{n:05d}"
@@ -132,6 +153,21 @@ def seed_all(conn: sqlite3.Connection) -> None:
             "INSERT INTO customer_enquiries (msg) VALUES (?)",
             SEED_CUSTOMER_ENQUIRIES,
         )
+    if conn.execute("SELECT 1 FROM outbound_messages LIMIT 1").fetchone() is None:
+        # The contact is copied from the delivery, so the two keys agree.
+        contacts = {
+            row["id"]: row["contact"]
+            for row in conn.execute("SELECT id, contact FROM deliveries")
+        }
+        conn.executemany(
+            "INSERT INTO outbound_messages (msg, sent, delivery_id, contact)"
+            " VALUES (?, ?, ?, ?)",
+            [
+                (msg, sent, delivery_id, contacts[delivery_id])
+                for delivery_id, msg, sent in SEED_OUTBOUND_MESSAGES
+                if delivery_id in contacts
+            ],
+        )
 
 
 def backfill_stop_coordinates(conn: sqlite3.Connection) -> None:
@@ -159,6 +195,7 @@ def main() -> None:
             "route_status",
             "field_reports",
             "customer_enquiries",
+            "outbound_messages",
         ):
             count = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
             print(f"{table}: {count} rows")
