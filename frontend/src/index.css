@@ -535,7 +535,7 @@ legend {
 .form-with-side {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 22rem;
-  align-items: start;
+  align-items: stretch;
   gap: 1.5rem;
 }
 
@@ -548,16 +548,31 @@ legend {
   max-width: 64rem;
 }
 
+/* The pane is the same height as the form beside it; only its body scrolls,
+   so the search box stays put while the results move. */
 .corpus-pane {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   gap: 0.55rem;
   padding: 1rem 1.15rem;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
+}
+
+.corpus-body {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.55rem;
+  min-height: 0;
+  padding-right: 0.35rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .corpus-pane > * {
@@ -576,16 +591,57 @@ legend {
 
 .corpus-pane p {
   margin: 0;
+  align-self: stretch;
 }
 
+/* One compact search field: the box is the input, Find sits inside it. */
 .corpus-search {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.4rem;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.corpus-search:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgb(31 41 51 / 0.12);
 }
 
 .corpus-search input {
+  flex: 1 1 auto;
   min-width: 0;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.82rem;
+  border: 0;
+  background: transparent;
+}
+
+.corpus-search input:focus {
+  box-shadow: none;
+}
+
+/* The native clear cross crowds the divider; the field is short anyway. */
+.corpus-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.corpus-search button {
+  flex: 0 0 auto;
+  padding: 0 0.7rem;
+  font-size: 0.78rem;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.corpus-search button:hover:not(:disabled) {
+  background: var(--canvas);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 .corpus-hits {
@@ -624,9 +680,14 @@ legend {
   -webkit-line-clamp: 3;
 }
 
-.corpus-hit:hover {
-  border-color: var(--ink-faint);
-  background: var(--surface);
+.corpus-hit:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.corpus-hit:hover:not(:disabled) small {
+  color: #c9d3dc;
 }
 
 .corpus-hit small {
@@ -642,24 +703,30 @@ legend {
 }
 
 .corpus-back {
-  justify-self: start;
-  padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0.1rem 0 0.4rem;
   font: inherit;
   font-size: 0.78rem;
+  text-align: left;
   color: var(--ink-soft);
+  background: var(--surface);
   border: 0;
-  background: none;
   cursor: pointer;
 }
 
-.corpus-back:hover {
+/* A quiet text control: never takes the site-wide dark hover fill. */
+.corpus-back:hover:not(:disabled) {
   color: var(--ink);
+  background: var(--surface);
+  border-color: transparent;
 }
 
 .corpus-text {
-  max-height: 22rem;
-  padding-right: 0.25rem;
-  overflow-y: auto;
   font-size: 0.85rem;
 }
 
@@ -691,6 +758,27 @@ legend {
 
 .corpus-keywords {
   color: var(--ink-faint);
+}
+
+/* The hand-off bubble that follows a selection in the document. Fixed, so the
+   pane's own scrolling and clipping cannot cut it off. */
+.corpus-pick {
+  position: fixed;
+  z-index: 40;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgb(31 41 51 / 0.28);
+}
+
+.corpus-pick:hover:not(:disabled) {
+  background: #323f4b;
+  border-color: #323f4b;
 }
 
 .preview {
@@ -955,8 +1043,9 @@ legend {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .corpus-text {
-    max-height: none;
+  /* Stacked, the pane takes the height it needs rather than scrolling. */
+  .corpus-body {
+    flex: 0 0 auto;
     overflow: visible;
   }
 

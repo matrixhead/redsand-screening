@@ -352,7 +352,17 @@ export default function EntryFormPage({ entryId }) {
             const answering =
               values.kind === 'field_update' && record?.kind === 'query'
             return answering ? (
-              <CorpusPane question={record?.query?.query?.trim() ?? ''} />
+              <CorpusPane
+                question={record?.query?.query?.trim() ?? ''}
+                onInsert={(passage) =>
+                  setAction((current) => ({
+                    ...current,
+                    template: current.template.trim()
+                      ? `${current.template.trimEnd()}\n\n${passage}`
+                      : passage,
+                  }))
+                }
+              />
             ) : null
           }}
         />
