@@ -114,6 +114,13 @@ CREATE TABLE IF NOT EXISTS route_messages (
     contact    TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
 );
+
+-- Documents the office keeps for reference: a name to find one by, and its text.
+CREATE TABLE IF NOT EXISTS internal_corpus (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    name   TEXT NOT NULL,
+    corpus TEXT NOT NULL DEFAULT ''
+);
 """
 
 
