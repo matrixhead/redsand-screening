@@ -47,29 +47,21 @@ SEED_ROUTES = (
     ("R-05", "York", "Liam Brennan"),
 )
 
-# Raw driver reports, as they come in over the radio or by text.
-# The driver ids are the five Driver rows in SEED_EMPLOYEES.
+# One raw driver report for each report type the workbench can turn into a
+# record: completed, failed, delayed and query. Each delivery belongs to the
+# reporting driver's own run. The driver ids are the five Driver rows in
+# SEED_EMPLOYEES.
 SEED_FIELD_REPORTS = (
-    (1, "Delivery 4412 done, signed for by the receptionist."),
-    (2, "Delivery 4413 failed, nobody at 8 Chapel Street. Card left."),
-    (3, "5521 delivered to the back door as agreed."),
-    (1, "On my way to 6677, running about twenty minutes late."),
-    (4, "Van has a flat, waiting on the fitter at the Hull depot."),
-    (2, "4413 retry done, parcel handed over."),
-    (5, "7788 done, left with the neighbour at number 14."),
-    (3, "Traffic on the A63, route 03 behind by half an hour."),
+    (1, "Delivery 9534 done, signed for by the receptionist."),
+    (2, "Delivery 6818 failed, nobody at 59 St Matthew's Street. Card left."),
+    (3, "Running about 20 minutes late, still on my way to 9931."),
+    (4, "Nobody is answering at 8334 and there is no safe place on the order. Do I card it?"),
 )
 
-# Raw customer enquiries, worded the way people actually write them.
+# One customer enquiry for each ticket type: a late delivery and a cancellation.
 SEED_CUSTOMER_ENQUIRIES = (
-    ("Where is my delivery 5521? It was due on Sunday and I still have nothing.",),
-    ("Please can delivery 4412 come after 5pm, I am at work all day.",),
-    ("My parcel was meant for 41 Beech Avenue but the driver went next door.",),
-    ("Can you tell me what time delivery 7788 is due today?",),
-    ("I want to move my delivery 6677 to next Monday instead.",),
-    ("The driver left a card but there is no number on it. What now?",),
-    ("Is it possible to add a second box to my order for 3310?",),
-    ("Nobody has called me back about the damaged item from delivery 4413.",),
+    ("My delivery 1475 still has not arrived. Where is it?",),
+    ("Please cancel delivery 5207 before it goes out, we no longer need it.",),
 )
 
 
