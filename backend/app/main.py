@@ -19,10 +19,12 @@ from .models import (
     OutboundMessage,
     OutboundMessageUpdate,
     PrefillNote,
+    RewriteMessage,
     Route,
     RouteStatus,
 )
 from .prefill import configure, prefill, warmup
+from .rewrite import rewrite
 
 
 @asynccontextmanager
@@ -71,6 +73,17 @@ def entry_data_schema() -> dict[str, Any]:
 def prefill_note(payload: PrefillNote) -> dict[str, Any]:
     """Propose `data` values for a note. A proposal only: nothing is saved."""
     return {"data": prefill(payload.note, payload.kind, payload.record)}
+
+
+@app.post("/api/rewrite")
+def rewrite_message(payload: RewriteMessage) -> dict[str, str]:
+    """Put a customer message into professional English. Nothing is saved."""
+    text = rewrite(payload.msg, payload.instruction)
+    if text is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Rewrite assistant is unavailable"
+        )
+    return {"msg": text}
 
 
 @app.get("/api/entries", response_model=list[Entry])
@@ -126,7 +139,7 @@ def list_customer_enquiries(
 def list_outbound_messages(
     limit: int = Query(100, ge=1, le=500),
 ) -> list[OutboundMessage]:
-    """Queued and sent customer messages, newest first."""
+    """Draft and sent customer messages, newest first."""
     return [
         _outbound(row) for row in store.list_outbound_messages(limit)
     ]
@@ -144,7 +157,7 @@ def get_outbound_message(message_id: int) -> OutboundMessage:
 def update_outbound_message(
     message_id: int, payload: OutboundMessageUpdate
 ) -> OutboundMessage:
-    """Edit a queued message, or mark it sent. Sent messages are read-only."""
+    """Edit a draft message, or mark it sent. Sent messages are read-only."""
     existing = store.get_outbound_message(message_id)
     if existing is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Outbound message not found")

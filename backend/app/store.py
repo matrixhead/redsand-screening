@@ -108,7 +108,7 @@ def list_customer_enquiries(limit: int = 100) -> list[dict[str, Any]]:
 
 
 def list_outbound_messages(limit: int = 100) -> list[dict[str, Any]]:
-    """Messages queued for customers, newest first."""
+    """Draft and sent messages for customers, newest first."""
     with connection() as conn:
         rows = conn.execute(
             f"SELECT {_OUTBOUND_COLUMNS} FROM outbound_messages"
@@ -139,7 +139,7 @@ def contact_on_file(contact: str) -> bool:
 def update_outbound_message(
     message_id: int, changes: dict[str, Any]
 ) -> dict[str, Any] | None:
-    """Apply editable fields to a queued message. Returns None when it is gone."""
+    """Apply editable fields to a draft message. Returns None when it is gone."""
     if changes:
         assignments = ", ".join(f"{name} = ?" for name in changes)
         with connection() as conn:

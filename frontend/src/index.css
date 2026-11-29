@@ -407,6 +407,60 @@ legend {
   gap: 0.5rem;
 }
 
+/* The rewrite belongs to the message it changes, not to the form actions. */
+.message-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -0.35rem;
+}
+
+/* Two halves of one control: rewrite now, or open an instruction. */
+.rewrite {
+  position: relative;
+  display: inline-flex;
+}
+
+.message-tools .rewrite > button {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+.message-tools .rewrite > button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.message-tools .rewrite > button + button {
+  padding: 0.25rem 0.45rem;
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.rewrite-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.4rem);
+  z-index: 10;
+  display: grid;
+  gap: 0.65rem;
+  width: min(17rem, calc(100vw - 2rem));
+  padding: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.rewrite-menu .actions {
+  justify-content: flex-end;
+}
+
+.rewrite-menu button {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.78rem;
+}
+
 .hint {
   margin: 0;
   align-self: center;

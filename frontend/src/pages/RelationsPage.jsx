@@ -19,7 +19,7 @@ function readTab() {
   return sessionStorage.getItem(TAB_KEY) === 'outbound' ? 'outbound' : 'enquiries'
 }
 
-// A queued message can go straight out from the list; sent ones only read.
+// A draft message can go straight out from the list; sent ones only read.
 function OutboundRow({ message, onUpdated }) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
@@ -43,7 +43,7 @@ function OutboundRow({ message, onUpdated }) {
     <>
       <small>
         Delivery {message.delivery_id} · {message.contact} ·{' '}
-        {message.sent ? 'Sent' : 'Queued'}
+        {message.sent ? 'Sent' : 'Draft'}
       </small>
       <span>{message.msg}</span>
       {error && (

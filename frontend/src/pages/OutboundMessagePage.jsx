@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react'
-import { getOutboundMessage, updateOutboundMessage } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import {
+  getOutboundMessage,
+  rewriteMessage,
+  updateOutboundMessage,
+} from '../api'
 import { when } from '../format'
 import { navigate } from '../router'
 import Shell from '../Shell'
@@ -15,6 +19,19 @@ export default function OutboundMessagePage({ messageId }) {
   const [contact, setContact] = useState('')
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
+  const [steerOpen, setSteerOpen] = useState(false)
+  const [instruction, setInstruction] = useState('')
+  const rewriteRef = useRef(null)
+
+  // The instruction bubble is a popover: a click anywhere else puts it away.
+  useEffect(() => {
+    if (!steerOpen) return
+    function onDown(event) {
+      if (!rewriteRef.current?.contains(event.target)) setSteerOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [steerOpen])
 
   useEffect(() => {
     let live = true
@@ -63,6 +80,22 @@ export default function OutboundMessagePage({ messageId }) {
           setError('Could not save the message. Try again.')
         }
       })
+      .finally(() => setBusy(null))
+  }
+
+  // The rewrite replaces the draft only; Save is still the operator's call.
+  // `steer` is the operator's own instruction, or empty for the plain rewrite.
+  function polish(steer = '') {
+    const text = msg.trim()
+    if (!text || !message || message.sent) return
+    setBusy('rewrite')
+    setError(null)
+    rewriteMessage(text, steer.trim() || null)
+      .then((result) => {
+        setMsg(result.msg)
+        setSteerOpen(false)
+      })
+      .catch(() => setError('Could not rewrite the message. Try again.'))
       .finally(() => setBusy(null))
   }
 
@@ -119,6 +152,71 @@ export default function OutboundMessagePage({ messageId }) {
             />
           </label>
 
+          {!message.sent && (
+            <div className="message-tools">
+              <div className="rewrite" ref={rewriteRef}>
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={Boolean(busy) || msg.trim() === ''}
+                  onClick={() => polish()}
+                >
+                  {busy === 'rewrite' ? 'Rewriting…' : 'Rewrite with AI'}
+                </button>
+                <button
+                  type="button"
+                  className="ghost rewrite-more"
+                  aria-label="Rewrite with a custom instruction"
+                  aria-haspopup="dialog"
+                  aria-expanded={steerOpen}
+                  disabled={Boolean(busy) || msg.trim() === ''}
+                  onClick={() => setSteerOpen((open) => !open)}
+                >
+                  ▾
+                </button>
+
+                {steerOpen && (
+                  <div
+                    className="rewrite-menu"
+                    role="dialog"
+                    aria-label="Rewrite with an instruction"
+                  >
+                    <label className="field">
+                      <span>Instruction</span>
+                      <input
+                        value={instruction}
+                        onChange={(event) => setInstruction(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter') return
+                          event.preventDefault()
+                          polish(instruction)
+                        }}
+                        placeholder="Shorter, warmer, no apology…"
+                        autoFocus
+                      />
+                    </label>
+                    <div className="actions">
+                      <button
+                        type="button"
+                        disabled={Boolean(busy)}
+                        onClick={() => polish(instruction)}
+                      >
+                        {busy === 'rewrite' ? 'Rewriting…' : 'Rewrite'}
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={() => setSteerOpen(false)}
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {error && <p role="alert">{error}</p>}
 
           <div className="actions">
@@ -148,7 +246,7 @@ export default function OutboundMessagePage({ messageId }) {
           )}
 
           <small className="hint">
-            {message.sent ? 'Sent' : 'Queued'} · {when(message.created_at)}
+            {message.sent ? 'Sent' : 'Draft'} · {when(message.created_at)}
           </small>
         </form>
       )}

@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS deliveries (
     contact        TEXT NOT NULL
 );
 
--- Outbound messages name their delivery and its contact number, so a queued
+-- Outbound messages name their delivery and its contact number, so a draft
 -- text can always be traced back to who it is for.
 CREATE UNIQUE INDEX IF NOT EXISTS deliveries_contact ON deliveries (contact);
 
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS customer_enquiries (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
 );
 
--- Messages going out to customers. `sent` is 0 while a message is still queued.
+-- Messages going out to customers. `sent` is 0 while a message is still a draft.
 -- Each one is tied to a delivery, by number and by that delivery's contact.
 CREATE TABLE IF NOT EXISTS outbound_messages (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -70,8 +70,8 @@ SEED_CUSTOMER_ENQUIRIES = (
 )
 
 
-# Messages queued for customers, tied to a delivery that is already on file.
-# `sent` is 1 once it has gone out, 0 while the office still has it queued.
+# Draft messages for customers, tied to a delivery that is already on file.
+# `sent` is 1 once it has gone out, 0 while it is still a draft.
 SEED_OUTBOUND_MESSAGES = (
     (
         "5521",

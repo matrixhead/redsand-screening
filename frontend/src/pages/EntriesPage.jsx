@@ -163,7 +163,7 @@ export default function EntriesPage() {
                   <li key={entry.id}>
                     <a href={`#/entries/${entry.id}`}>
                       <small>
-                        {[entry.data?.kind && labelOf(entry.data.kind), entry.draft && 'Draft']
+                        {[entry.data?.kind && labelOf(entry.data.kind), entry.draft && 'Queued']
                           .filter(Boolean)
                           .join(' · ')}
                       </small>

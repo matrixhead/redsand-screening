@@ -184,7 +184,7 @@ class EntryUpdate(_Strict):
 
 
 class OutboundMessageUpdate(_Strict):
-    """PATCH body for a queued customer message.
+    """PATCH body for a draft customer message.
 
     Only the wording and the contact are editable; the delivery is the key the
     message was raised against. `sent` marks the message as gone out, and a
@@ -207,6 +207,16 @@ class PrefillNote(_Strict):
     note: str
     kind: Kind | None = None
     record: str | None = None
+
+
+class RewriteMessage(_Strict):
+    """POST /api/rewrite body. The wording to put into professional English."""
+
+    msg: str
+
+    instruction: str | None = None
+    """An optional instruction from the operator, such as "shorter" or
+    "friendlier". It guides tone and length; facts still cannot change."""
 
 
 # --- Response models --------------------------------------------------------
@@ -305,7 +315,7 @@ class CustomerEnquiry(BaseModel):
 
 
 class OutboundMessage(BaseModel):
-    """Read model for a message queued for a customer, tied to its delivery."""
+    """Read model for a customer message, draft or sent, tied to its delivery."""
 
     id: int
     msg: str
