@@ -369,6 +369,15 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgb(31 41 51 / 0.12);
 }
 
+/* A value shown for reference, not for editing. */
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--canvas);
+  color: var(--ink-soft);
+  border-color: var(--line);
+}
+
 fieldset {
   display: grid;
   gap: 0.65rem;
@@ -441,9 +450,53 @@ legend {
   color: var(--ink-faint);
 }
 
-.entries .stamp {
+.stamp {
   font-size: 0.72rem;
   color: var(--ink-faint);
+}
+
+/* Outbound rows: the text on the left, its actions centred on the right. */
+.entries li.outbound {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.entries li.outbound .entry-body {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.entries .entry-actions {
+  display: grid;
+  gap: 0.3rem;
+  align-self: center;
+  padding: 0.2rem 0;
+}
+
+.entries .entry-actions button {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.72rem;
+}
+
+/* Send commits the message; it stays the one action beside the row. */
+.entries .entry-actions button.send {
+  background: var(--canvas);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.entries .entry-actions button.send:hover:not(:disabled) {
+  background: var(--line);
+  border-color: var(--ink);
+}
+
+/* A send failure belongs to its row, under the button that caused it. */
+.entries .row-error {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b42318;
 }
 
 .feed {

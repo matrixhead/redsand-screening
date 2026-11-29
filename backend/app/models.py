@@ -183,6 +183,24 @@ class EntryUpdate(_Strict):
     data: EntryData | None = None
 
 
+class OutboundMessageUpdate(_Strict):
+    """PATCH body for a queued customer message.
+
+    Only the wording and the contact are editable; the delivery is the key the
+    message was raised against. `sent` marks the message as gone out, and a
+    sent message accepts no changes at all.
+    """
+
+    msg: str | None = None
+    """The message wording, as the customer will read it."""
+
+    contact: str | None = None
+    """The phone number to send to. It must already be on file with a delivery."""
+
+    sent: bool | None = None
+    """Set true to mark the message as sent. A sent message cannot be changed."""
+
+
 class PrefillNote(_Strict):
     """POST /api/prefill body. A note, plus the kind and record already chosen."""
 

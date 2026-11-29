@@ -22,6 +22,16 @@ export const listCustomerEnquiries = (limit = 100) =>
 export const listOutboundMessages = (limit = 100) =>
   request(`/api/outbound-messages?limit=${limit}`)
 
+export const getOutboundMessage = (id) =>
+  request(`/api/outbound-messages/${id}`)
+
+export const updateOutboundMessage = (id, changes) =>
+  request(`/api/outbound-messages/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
+
 export const listRoutes = () => request('/api/routes')
 
 export const listRouteStatus = () => request('/api/route-status')

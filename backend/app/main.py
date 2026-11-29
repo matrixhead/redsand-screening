@@ -17,6 +17,7 @@ from .models import (
     EntryUpdate,
     FieldReport,
     OutboundMessage,
+    OutboundMessageUpdate,
     PrefillNote,
     Route,
     RouteStatus,
@@ -125,11 +126,57 @@ def list_customer_enquiries(
 def list_outbound_messages(
     limit: int = Query(100, ge=1, le=500),
 ) -> list[OutboundMessage]:
-    """Queued and sent customer messages, newest first. Read-only for now."""
+    """Queued and sent customer messages, newest first."""
     return [
-        OutboundMessage(**{**row, "sent": bool(row["sent"])})
-        for row in store.list_outbound_messages(limit)
+        _outbound(row) for row in store.list_outbound_messages(limit)
     ]
+
+
+@app.get("/api/outbound-messages/{message_id}", response_model=OutboundMessage)
+def get_outbound_message(message_id: int) -> OutboundMessage:
+    row = store.get_outbound_message(message_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Outbound message not found")
+    return _outbound(row)
+
+
+@app.patch("/api/outbound-messages/{message_id}", response_model=OutboundMessage)
+def update_outbound_message(
+    message_id: int, payload: OutboundMessageUpdate
+) -> OutboundMessage:
+    """Edit a queued message, or mark it sent. Sent messages are read-only."""
+    existing = store.get_outbound_message(message_id)
+    if existing is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Outbound message not found")
+    if existing["sent"]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Message is already sent and cannot be edited"
+        )
+
+    changes: dict[str, Any] = {}
+    if "msg" in payload.model_fields_set:
+        msg = (payload.msg or "").strip()
+        if not msg:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Message cannot be empty")
+        changes["msg"] = msg
+    if "contact" in payload.model_fields_set:
+        contact = (payload.contact or "").strip()
+        if not contact:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Contact cannot be empty")
+        if not store.contact_on_file(contact):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "Contact is not on file with a delivery"
+            )
+        changes["contact"] = contact
+    if payload.sent:
+        changes["sent"] = 1
+
+    row = store.update_outbound_message(message_id, changes)
+    return _outbound(row if row is not None else existing)
+
+
+def _outbound(row: dict[str, Any]) -> OutboundMessage:
+    return OutboundMessage(**{**row, "sent": bool(row["sent"])})
 
 
 @app.delete("/api/field-reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT)

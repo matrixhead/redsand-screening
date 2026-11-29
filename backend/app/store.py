@@ -7,6 +7,7 @@ from typing import Any
 from .db import connection
 
 _COLUMNS = "id, data, draft"
+_OUTBOUND_COLUMNS = "id, msg, sent, delivery_id, contact, created_at"
 
 
 def _now() -> str:
@@ -110,11 +111,43 @@ def list_outbound_messages(limit: int = 100) -> list[dict[str, Any]]:
     """Messages queued for customers, newest first."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id, msg, sent, delivery_id, contact, created_at"
-            " FROM outbound_messages ORDER BY id DESC LIMIT ?",
+            f"SELECT {_OUTBOUND_COLUMNS} FROM outbound_messages"
+            " ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def get_outbound_message(message_id: int) -> dict[str, Any] | None:
+    with connection() as conn:
+        row = conn.execute(
+            f"SELECT {_OUTBOUND_COLUMNS} FROM outbound_messages WHERE id = ?",
+            (message_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def contact_on_file(contact: str) -> bool:
+    """True when a delivery already holds this contact number."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM deliveries WHERE contact = ?", (contact,)
+        ).fetchone()
+    return row is not None
+
+
+def update_outbound_message(
+    message_id: int, changes: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Apply editable fields to a queued message. Returns None when it is gone."""
+    if changes:
+        assignments = ", ".join(f"{name} = ?" for name in changes)
+        with connection() as conn:
+            conn.execute(
+                f"UPDATE outbound_messages SET {assignments} WHERE id = ?",
+                (*changes.values(), message_id),
+            )
+    return get_outbound_message(message_id)
 
 
 def delete_field_report(report_id: int) -> bool:

@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
-import { listCustomerEnquiries, listOutboundMessages } from '../api'
+import {
+  listCustomerEnquiries,
+  listOutboundMessages,
+  updateOutboundMessage,
+} from '../api'
+import { when } from '../format'
 import Shell from '../Shell'
 
 const TABS = [
@@ -7,18 +12,75 @@ const TABS = [
   { id: 'outbound', label: 'Outbound' },
 ]
 
-function when(stamp) {
-  const date = new Date(stamp)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+const TAB_KEY = 'swiftroute:relations-tab'
+
+// Coming back from a message page should land on the list it came from.
+function readTab() {
+  return sessionStorage.getItem(TAB_KEY) === 'outbound' ? 'outbound' : 'enquiries'
+}
+
+// A queued message can go straight out from the list; sent ones only read.
+function OutboundRow({ message, onUpdated }) {
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState(null)
+
+  function send() {
+    setSending(true)
+    setError(null)
+    updateOutboundMessage(message.id, { sent: true })
+      .then(onUpdated)
+      .catch((failure) =>
+        setError(
+          failure?.status === 409
+            ? 'This message has already been sent.'
+            : 'Could not send the message. Try again.',
+        ),
+      )
+      .finally(() => setSending(false))
+  }
+
+  const body = (
+    <>
+      <small>
+        Delivery {message.delivery_id} · {message.contact} ·{' '}
+        {message.sent ? 'Sent' : 'Queued'}
+      </small>
+      <span>{message.msg}</span>
+      {error && (
+        <small className="row-error" role="alert">
+          {error}
+        </small>
+      )}
+      <time className="stamp" dateTime={message.created_at}>
+        {when(message.created_at)}
+      </time>
+    </>
+  )
+
+  return (
+    <li className="outbound">
+      <a className="entry-body" href={`#/relations/outbound/${message.id}`}>
+        {body}
+      </a>
+      {!message.sent && (
+        <div className="entry-actions">
+          <button
+            type="button"
+            className="send"
+            disabled={sending}
+            onClick={send}
+          >
+            {sending ? 'Sending…' : 'Send'}
+          </button>
+        </div>
+      )}
+    </li>
+  )
 }
 
 // Both lists are loaded once: switching tabs is a view change, not a reload.
 export default function RelationsPage() {
-  const [tab, setTab] = useState('enquiries')
+  const [tab, setTab] = useState(readTab)
   const [enquiries, setEnquiries] = useState([])
   const [outbound, setOutbound] = useState([])
   const [loading, setLoading] = useState(true)
@@ -43,6 +105,18 @@ export default function RelationsPage() {
     }
   }, [])
 
+  function chooseTab(id) {
+    setTab(id)
+    sessionStorage.setItem(TAB_KEY, id)
+  }
+
+  // A message sent from the list comes back stored, so the row turns read-only.
+  function replaceOutbound(updated) {
+    setOutbound((current) =>
+      current.map((message) => (message.id === updated.id ? updated : message)),
+    )
+  }
+
   return (
     <Shell>
       <header className="page-head">
@@ -59,7 +133,7 @@ export default function RelationsPage() {
             id={`relations-${entry.id}-tab`}
             aria-selected={tab === entry.id}
             aria-controls={`relations-${entry.id}`}
-            onClick={() => setTab(entry.id)}
+            onClick={() => chooseTab(entry.id)}
           >
             {entry.label}
           </button>
@@ -105,16 +179,11 @@ export default function RelationsPage() {
           ) : (
             <ul className="entries">
               {outbound.map((message) => (
-                <li key={message.id}>
-                  <small>
-                    Delivery {message.delivery_id} · {message.contact} ·{' '}
-                    {message.sent ? 'Sent' : 'Queued'}
-                  </small>
-                  <span>{message.msg}</span>
-                  <time className="stamp" dateTime={message.created_at}>
-                    {when(message.created_at)}
-                  </time>
-                </li>
+                <OutboundRow
+                  key={message.id}
+                  message={message}
+                  onUpdated={replaceOutbound}
+                />
               ))}
             </ul>
           )}

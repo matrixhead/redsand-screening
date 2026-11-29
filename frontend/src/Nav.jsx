@@ -4,7 +4,7 @@ import { useRoute } from './router'
 export default function Nav() {
   const route = useRoute()
   const onRoutes = route === '/routes'
-  const onRelations = route === '/relations'
+  const onRelations = route === '/relations' || route.startsWith('/relations/')
   const onIntake = !onRoutes && !onRelations
 
   return (
