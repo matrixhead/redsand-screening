@@ -132,9 +132,6 @@ class DeliveryDelayed(_Strict):
     delivery_id: str | None = None
     """The delivery number exactly as written in the note. Never invent one."""
 
-    promised_time: str | None = None
-    """When the customer says the delivery was due, in their own words."""
-
 
 class RescheduleRequest(_Strict):
     """A delivery the customer wants at another time."""

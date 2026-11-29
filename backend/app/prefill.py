@@ -282,9 +282,9 @@ def _stated(value: Any, note: str) -> Any:
     A literal match passes; otherwise every content word of the value must
     appear in the note. Half of them was enough to let a value the note never
     states through: a note about a delivery that was delivered came back with
-    `promised_time: "Delivered on time"`, whose two words each occur in the
-    note without the note ever promising a time. Leaving the field empty is
-    the better failure.
+    a `reason` of "Delivered on time", whose two words each occur in the note
+    without the note ever giving a reason. Leaving the field empty is the
+    better failure.
     """
     if isinstance(value, dict):
         kept = {key: _stated(item, note) for key, item in value.items()}
