@@ -52,16 +52,16 @@ SEED_ROUTES = (
 # reporting driver's own run. The driver ids are the five Driver rows in
 # SEED_EMPLOYEES.
 SEED_FIELD_REPORTS = (
-    (1, "Delivery 9534 done, signed for by the receptionist."),
-    (2, "Delivery 6818 failed, nobody at 59 St Matthew's Street. Card left."),
-    (3, "Running about 20 minutes late, still on my way to 9931."),
-    (4, "Nobody is answering at 8334 and there is no safe place on the order. Do I card it?"),
+    (1, "Delivery dl-9534 done, signed for by the receptionist."),
+    (2, "Delivery dl-6818 failed, nobody at 59 St Matthew's Street. Card left."),
+    (3, "Running about 20 minutes late, still on my way to dl-9931."),
+    (4, "Nobody is answering at dl-8334 and there is no safe place on the order. Do I card it?"),
 )
 
 # One customer enquiry for each ticket type: a late delivery and a cancellation.
 SEED_CUSTOMER_ENQUIRIES = (
-    ("My delivery 1475 still has not arrived. Where is it?",),
-    ("Please cancel delivery 5207 before it goes out, we no longer need it.",),
+    ("My delivery dl-1475 still has not arrived. Where is it?",),
+    ("Please cancel delivery dl-5207 before it goes out, we no longer need it.",),
 )
 
 
@@ -69,17 +69,17 @@ SEED_CUSTOMER_ENQUIRIES = (
 # `sent` is 1 once it has gone out, 0 while it is still a draft.
 SEED_OUTBOUND_MESSAGES = (
     (
-        "5521",
+        "dl-5521",
         "Good morning — your parcel is out for delivery today, between 10am and 12pm.",
         1,
     ),
     (
-        "4412",
+        "dl-4412",
         "We have your note about a later drop-off. Your driver will aim for after 5pm.",
         0,
     ),
     (
-        "7788",
+        "dl-7788",
         "Your delivery is running about 30 minutes behind. Sorry for the wait.",
         0,
     ),

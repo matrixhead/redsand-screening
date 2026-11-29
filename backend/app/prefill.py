@@ -58,6 +58,8 @@ URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8080")
 MODEL = os.environ.get("LLAMA_MODEL", "local")
 TIMEOUT = 6  # seconds per call; past this the operator is already faster alone
 MAX_TOKENS = 160
+# A delivery number is written one way everywhere: dl-1234.
+DELIVERY_ID = re.compile(r"^(?:dl-?)?(\d{4})$", re.IGNORECASE)
 
 
 def _proposal_schema() -> dict[str, Any]:
@@ -327,6 +329,26 @@ def _stated(value: Any, note: str) -> Any:
     return value
 
 
+def _codes(values: Any) -> Any:
+    """Write a delivery number the way the office does: dl-1234.
+
+    The model may drop the prefix or vary its case even when the note has it,
+    so the format is fixed here, after the note has grounded the value.
+    """
+    if isinstance(values, dict):
+        out = {}
+        for key, value in values.items():
+            if key == "delivery_id" and isinstance(value, str):
+                match = DELIVERY_ID.fullmatch(value.strip())
+                out[key] = f"dl-{match.group(1)}" if match else value
+            else:
+                out[key] = _codes(value)
+        return out
+    if isinstance(values, list):
+        return [_codes(value) for value in values]
+    return values
+
+
 def _settle(values: dict[str, Any], note: str) -> dict[str, Any] | None:
     """Ground the record, then keep the one report it is really about.
 
@@ -407,7 +429,7 @@ def prefill(
     values = _settle(proposal.get(name) or {}, text.lower())
     if not values:
         return {}
-    return {"kind": name, name: values}
+    return {"kind": name, name: _codes(values)}
 
 
 def warmup(pause: float = 1.5, tries: int = 20) -> None:

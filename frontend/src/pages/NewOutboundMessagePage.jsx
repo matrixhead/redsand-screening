@@ -55,8 +55,7 @@ export default function NewOutboundMessagePage() {
           <input
             value={deliveryId}
             onChange={(event) => setDeliveryId(event.target.value)}
-            inputMode="numeric"
-            placeholder="Delivery number, e.g. 5521"
+            placeholder="Delivery number, e.g. dl-5521"
             autoFocus
           />
         </label>

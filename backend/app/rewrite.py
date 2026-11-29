@@ -31,9 +31,9 @@ SYSTEM = (
     "no subject line, no greeting, no sign-off, no signature.\n"
     "Reply with the rewritten message only.\n\n"
     "Example\n"
-    "Message: sorry the 4412 delivery missed you today we will try again "
+    "Message: sorry the dl-4412 delivery missed you today we will try again "
     "tomorrow between 9 and 12\n"
-    "Rewrite: We are sorry the 4412 delivery missed you today. We will try "
+    "Rewrite: We are sorry the dl-4412 delivery missed you today. We will try "
     "again tomorrow between 9 and 12."
 )
 

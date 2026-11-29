@@ -78,7 +78,7 @@ class DeliveryCompleted(_Strict):
     """A delivery that went through."""
 
     delivery_id: str | None = None
-    """The delivery number exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note, such as dl-4412. Never invent one."""
 
     left_with: str | None = None
     """Who took the delivery, in the note's own words. Just that, not the whole note."""
@@ -88,7 +88,7 @@ class UnsuccessfulDelivery(_Strict):
     """A delivery that could not be completed."""
 
     delivery_id: str | None = None
-    """The delivery number exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note, such as dl-4412. Never invent one."""
 
     reason: str | None = None
     """Why the delivery failed, in the driver's own words. Just the cause, not the whole note."""
@@ -141,14 +141,14 @@ class DeliveryDelayed(_Strict):
     """A delivery the customer says is late or missing."""
 
     delivery_id: str | None = None
-    """The delivery number exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note, such as dl-4412. Never invent one."""
 
 
 class CancellationRequest(_Strict):
     """A delivery the customer no longer wants."""
 
     delivery_id: str | None = None
-    """The delivery number exactly as written in the note. Never invent one."""
+    """The delivery number exactly as written in the note, such as dl-4412. Never invent one."""
 
 
 class CustomerTicket(_Strict):
@@ -214,7 +214,7 @@ class OutboundMessageCreate(_Strict):
     """
 
     delivery_id: str
-    """The delivery number the message is about. It must be on file."""
+    """The delivery number the message is about, such as dl-4412. It must be on file."""
 
     msg: str
     """The message wording, as the customer will read it."""
@@ -227,7 +227,7 @@ class OutboundMessageBulkItem(_Strict):
     """One customer's copy of a message raised from an entry."""
 
     delivery_id: str
-    """The delivery number this copy is for."""
+    """The delivery number this copy is for, such as dl-4412."""
 
     msg: str
     """The wording for this customer, with any placeholder already filled in."""
