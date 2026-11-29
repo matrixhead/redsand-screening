@@ -4,7 +4,11 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator
 
-from .seed import backfill_stop_coordinates, seed_all
+from .seed import (
+    backfill_delivery_contacts,
+    backfill_stop_coordinates,
+    seed_all,
+)
 
 DB_PATH = os.environ.get("SWIFTROUTE_DB", "swiftroute.db")
 
@@ -22,8 +26,13 @@ CREATE TABLE IF NOT EXISTS entries (
 CREATE TABLE IF NOT EXISTS deliveries (
     id             TEXT PRIMARY KEY,
     address        TEXT NOT NULL,
-    scheduled_date TEXT NOT NULL
+    scheduled_date TEXT NOT NULL,
+    contact        TEXT NOT NULL
 );
+
+-- Outbound messages name their delivery and its contact number, so a queued
+-- text can always be traced back to who it is for.
+CREATE UNIQUE INDEX IF NOT EXISTS deliveries_contact ON deliveries (contact);
 
 -- The office staff, by name and role.
 CREATE TABLE IF NOT EXISTS employees (
@@ -67,15 +76,28 @@ CREATE TABLE IF NOT EXISTS route_status (
 
 -- Raw reports as drivers send them in, before anyone sorts them out.
 CREATE TABLE IF NOT EXISTS field_reports (
-    id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    driver_id INTEGER NOT NULL,
-    msg       TEXT NOT NULL
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    driver_id  INTEGER NOT NULL,
+    msg        TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
 );
 
 -- Raw customer enquiries, exactly as they arrive.
 CREATE TABLE IF NOT EXISTS customer_enquiries (
-    pk  INTEGER PRIMARY KEY AUTOINCREMENT,
-    msg TEXT NOT NULL
+    pk         INTEGER PRIMARY KEY AUTOINCREMENT,
+    msg        TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
+);
+
+-- Messages going out to customers. `sent` is 0 while a message is still queued.
+-- Each one is tied to a delivery, by number and by that delivery's contact.
+CREATE TABLE IF NOT EXISTS outbound_messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    msg         TEXT NOT NULL,
+    sent        INTEGER NOT NULL DEFAULT 0,
+    delivery_id TEXT NOT NULL REFERENCES deliveries (id),
+    contact     TEXT NOT NULL REFERENCES deliveries (contact),
+    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
 );
 """
 
@@ -84,6 +106,7 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
@@ -105,7 +128,12 @@ def init_db() -> None:
         if _add_draft_column(conn):
             _mark_quick_notes(conn)
         _add_stop_columns(conn)
+        _add_delivery_contact(conn)
+        _add_outbound_columns(conn)
+        _add_created_at(conn, "field_reports", "id, driver_id, msg")
+        _add_created_at(conn, "customer_enquiries", "pk, msg")
         seed_all(conn)
+        backfill_delivery_contacts(conn)
         backfill_stop_coordinates(conn)
 
 
@@ -128,6 +156,69 @@ def _add_stop_columns(conn: sqlite3.Connection) -> None:
     for name in ("lat", "lng"):
         if name not in columns:
             conn.execute(f"ALTER TABLE delivery_stops ADD COLUMN {name} REAL")
+
+
+def _add_delivery_contact(conn: sqlite3.Connection) -> None:
+    """Add the contact column, or tighten an older nullable one."""
+    info = {row["name"]: row for row in conn.execute("PRAGMA table_info(deliveries)")}
+    if "contact" not in info:
+        conn.execute(
+            "ALTER TABLE deliveries ADD COLUMN contact TEXT NOT NULL DEFAULT ''"
+        )
+    elif not info["contact"]["notnull"]:
+        _rebuild_deliveries(conn)
+
+
+def _add_created_at(conn: sqlite3.Connection, table: str, columns: str) -> None:
+    """Stamp rows that arrived before the table kept an arrival time."""
+    names = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if "created_at" in names:
+        return
+    conn.execute(f"ALTER TABLE {table} RENAME TO {table}_legacy")
+    conn.executescript(SCHEMA)
+    conn.execute(
+        f"INSERT INTO {table} ({columns}, created_at)"
+        f" SELECT {columns}, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')"
+        f" FROM {table}_legacy"
+    )
+    conn.execute(f"DROP TABLE {table}_legacy")
+
+
+def _add_outbound_columns(conn: sqlite3.Connection) -> None:
+    """Bring the young messages table up to date: rebuild it while it is empty."""
+    columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(outbound_messages)")
+    }
+    wanted = {"delivery_id", "contact", "created_at"}
+    if wanted <= columns:
+        return
+    if conn.execute("SELECT 1 FROM outbound_messages LIMIT 1").fetchone() is None:
+        conn.execute("DROP TABLE outbound_messages")
+        conn.executescript(SCHEMA)
+        return
+    parents = {"delivery_id": "id", "contact": "contact"}
+    for name in sorted(wanted - columns):
+        reference = f" REFERENCES deliveries ({parents[name]})" if name in parents else ""
+        conn.execute(f"ALTER TABLE outbound_messages ADD COLUMN {name} TEXT{reference}")
+
+
+def _rebuild_deliveries(conn: sqlite3.Connection) -> None:
+    """Rebuild the table so an existing contact column becomes required."""
+    conn.executescript(
+        """
+        CREATE TABLE deliveries_new (
+            id             TEXT PRIMARY KEY,
+            address        TEXT NOT NULL,
+            scheduled_date TEXT NOT NULL,
+            contact        TEXT NOT NULL
+        );
+        INSERT INTO deliveries_new (id, address, scheduled_date, contact)
+            SELECT id, address, scheduled_date, COALESCE(contact, '')
+            FROM deliveries;
+        DROP TABLE deliveries;
+        ALTER TABLE deliveries_new RENAME TO deliveries;
+        """
+    )
 
 
 def _mark_quick_notes(conn: sqlite3.Connection) -> None:

@@ -70,12 +70,34 @@ SEED_CUSTOMER_ENQUIRIES = (
 )
 
 
+def _contact(n: int) -> str:
+    """A demo contact number from the block reserved for fiction."""
+    return f"07700 9{n:05d}"
+
+
+def backfill_delivery_contacts(conn: sqlite3.Connection) -> None:
+    """Give a contact number to deliveries seeded before the column existed."""
+    rows = conn.execute(
+        "SELECT id FROM deliveries WHERE contact IS NULL OR contact = '' ORDER BY rowid"
+    ).fetchall()
+    conn.executemany(
+        "UPDATE deliveries SET contact = ? WHERE id = ?",
+        [(_contact(i), row["id"]) for i, row in enumerate(rows)],
+    )
+
+
 def seed_all(conn: sqlite3.Connection) -> None:
     """Fill whichever reference tables are still empty."""
     if conn.execute("SELECT 1 FROM deliveries LIMIT 1").fetchone() is None:
         conn.executemany(
-            "INSERT INTO deliveries (id, address, scheduled_date) VALUES (?, ?, ?)",
-            SEED_DELIVERIES,
+            "INSERT INTO deliveries (id, address, scheduled_date, contact)"
+            " VALUES (?, ?, ?, ?)",
+            [
+                (delivery_id, address, scheduled_date, _contact(i))
+                for i, (delivery_id, address, scheduled_date) in enumerate(
+                    SEED_DELIVERIES
+                )
+            ],
         )
     if conn.execute("SELECT 1 FROM employees LIMIT 1").fetchone() is None:
         conn.executemany(
