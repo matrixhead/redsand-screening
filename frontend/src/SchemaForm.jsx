@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { prefillNote } from './api'
+import { stepsFor } from './formSteps'
 import { fillBlanks, initialValues, isOptional, kindValues, labelOf, toPayload, unwrap } from './schema'
 
 const NUMERIC = ['number', 'integer']
@@ -130,6 +131,15 @@ export default function SchemaForm({
     latest.current = values
   }, [values])
 
+  // A page plan only applies to a few kinds, and never to a processed entry.
+  // `step` is clamped so a plan that disappears drops back to page one.
+  const steps = readOnly ? null : stepsFor(values)
+  const [step, setStep] = useState(0)
+  const lastStep = steps ? steps.length - 1 : 0
+  const active = Math.min(step, lastStep)
+  const firstPage = !steps || active === 0
+  const lastPage = !steps || active === lastStep
+
   function suggest() {
     setSuggesting(true)
     setSuggestion(null)
@@ -177,29 +187,43 @@ export default function SchemaForm({
 
   function submit(event) {
     event.preventDefault()
+    // The browser has already checked this page, so advancing is safe. Only the
+    // last page writes.
+    if (!lastPage) {
+      setStep(active + 1)
+      return
+    }
     onSubmit({ data: toPayload(values, schema) })
   }
 
   return (
     <form className="panel" onSubmit={submit}>
-      {values.created_at && (
+      {firstPage && values.created_at && (
         <p className="hint">Created {new Date(values.created_at).toLocaleString()}</p>
       )}
 
       {readOnly && <p className="hint">Processed. This entry cannot be edited.</p>}
 
-      <label className="field" htmlFor="note">
-        <span>Note</span>
-        <textarea
-          id="note"
-          rows={2}
-          value={values.note ?? ''}
-          onChange={(e) => setValues({ ...values, note: e.target.value })}
-          readOnly={readOnly}
-        />
-      </label>
+      {steps && (
+        <p className="hint">
+          Step {active + 1} of {steps.length} · {steps[active]}
+        </p>
+      )}
 
-      {!readOnly && (
+      {firstPage && (
+        <label className="field" htmlFor="note">
+          <span>Note</span>
+          <textarea
+            id="note"
+            rows={2}
+            value={values.note ?? ''}
+            onChange={(e) => setValues({ ...values, note: e.target.value })}
+            readOnly={readOnly}
+          />
+        </label>
+      )}
+
+      {!readOnly && firstPage && (
         <div className="actions">
           <button
             type="button"
@@ -212,20 +236,32 @@ export default function SchemaForm({
           {suggestion && <p className="hint">{suggestion}</p>}
         </div>
       )}
-      <Fields
-        node={schema}
-        root={schema}
-        value={values}
-        onChange={setValues}
-        readOnly={readOnly}
-      />
+      {firstPage && (
+        <Fields
+          node={schema}
+          root={schema}
+          value={values}
+          onChange={setValues}
+          readOnly={readOnly}
+        />
+      )}
 
       {error && <p role="alert">{error}</p>}
 
       <div className="actions">
         {!readOnly && (
           <button type="submit" disabled={saving || !kinds.includes(values.kind)}>
-            {saving ? 'Processing…' : 'Process'}
+            {lastPage ? (saving ? 'Processing…' : 'Process') : 'Next'}
+          </button>
+        )}
+        {!readOnly && steps && active > 0 && (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setStep(active - 1)}
+            disabled={saving}
+          >
+            Previous
           </button>
         )}
         <button type="button" className="ghost" onClick={onCancel} disabled={saving}>
