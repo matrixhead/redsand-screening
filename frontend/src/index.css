@@ -944,6 +944,11 @@ input[type='radio'] {
   border-bottom: 1px solid var(--line);
 }
 
+/* A lone row has nothing to separate it from. */
+.notify-list li:only-child {
+  border-bottom: 0;
+}
+
 .notify-list small {
   font-size: var(--text-label);
   color: var(--ink-faint);
