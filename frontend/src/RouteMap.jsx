@@ -20,15 +20,15 @@ const FONT = "system-ui, 'Segoe UI', Roboto, sans-serif"
 function stopIcon(position, selected) {
   const size = selected ? 24 : 20
   const half = size / 2
-  const stroke = selected ? '#1f2933' : '#a8b3bd'
-  const ink = selected ? '#1f2933' : '#7b8794'
+  const stroke = selected ? '#e9edf2' : '#5a6572'
+  const ink = selected ? '#e9edf2' : '#a2acb9'
 
   return L.divIcon({
     className: 'map-marker',
     iconSize: [size, size],
     iconAnchor: [half, half],
     html: `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-      <circle cx="${half}" cy="${half}" r="${half - 1}" fill="#fff"
+      <circle cx="${half}" cy="${half}" r="${half - 1}" fill="#151a21"
         stroke="${stroke}" stroke-width="2"/>
       <text x="${half}" y="${half}" dy="0.34em" text-anchor="middle"
         font-family="${FONT}"
@@ -43,9 +43,9 @@ const DRIVER_ICON = L.divIcon({
   iconSize: [30, 30],
   iconAnchor: [15, 15],
   html: `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-    <circle cx="15" cy="15" r="14" fill="#1f2933" stroke="#fff" stroke-width="2"/>
+    <circle cx="15" cy="15" r="14" fill="#e9edf2" stroke="#0d1116" stroke-width="2"/>
     <g transform="translate(7 6.33) scale(0.6667)">
-      <path fill="#fff" d="${CAR_PATH}"/>
+      <path fill="#0d1116" d="${CAR_PATH}"/>
     </g>
   </svg>`,
 })

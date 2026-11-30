@@ -1,23 +1,27 @@
 /* ---- Design tokens: the whole app picks from these roles only ---- */
 
 :root {
+  color-scheme: dark;
+
   /* Ink: three weights, each with one job. */
-  --ink: #151b23;
-  --ink-soft: #55606d;
-  --ink-faint: #8b95a3;
+  --ink: #e9edf2;
+  --ink-soft: #a2acb9;
+  --ink-faint: #7e8a99;
 
   /* Surfaces: page, card, and wells inside a card. */
-  --canvas: #f3f5f7;
-  --surface: #fff;
-  --surface-sunken: #f4f6f8;
-  --line: #e4e8ed;
-  --line-strong: #c9d1da;
+  --canvas: #0d1116;
+  --surface: #151a21;
+  --surface-sunken: #10151b;
+  --line: #242c36;
+  --line-strong: #39434f;
 
   /* One accent, for primary actions, focus and active state. Monochrome:
-     emphasis is weight and ink, never hue. */
-  --accent: #151b23;
-  --accent-strong: #323f4b;
-  --accent-soft: #eef1f4;
+     emphasis is weight and ink, never hue. In this dark theme the accent is
+     light, so text laid on it takes --on-accent. */
+  --accent: #e9edf2;
+  --accent-strong: #f7f9fc;
+  --accent-soft: #1e2630;
+  --on-accent: #0d1116;
 
   /* Type scale: label, small, body, section, page, display. */
   --text-label: 0.6875rem;
@@ -45,11 +49,14 @@
   --control: 36px;
   --control-sm: 28px;
 
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45);
   --shadow-md:
-    0 1px 3px rgb(16 24 40 / 0.07),
-    0 8px 24px -12px rgb(16 24 40 / 0.12);
-  --shadow-lg: 0 12px 32px -8px rgb(16 24 40 / 0.18);
+    0 1px 3px rgb(0 0 0 / 0.5),
+    0 8px 24px -12px rgb(0 0 0 / 0.75);
+  --shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.8);
+
+  /* Focus halo: the accent seen through a light veil. */
+  --ring: rgb(233 237 242 / 0.18);
 
   font-family:
     system-ui,
@@ -100,7 +107,7 @@ body {
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: var(--line-strong);
   color: var(--ink);
 }
 
@@ -396,7 +403,7 @@ h1 {
 
 .tabs a.active {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* Sub-tabs: sections inside one page, quieter than the main bar. The stream
@@ -495,7 +502,7 @@ a.button {
   border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -638,6 +645,41 @@ button.link:hover:not(:disabled) {
 
 .leaflet-container {
   font: inherit;
+  background: var(--surface);
+}
+
+/* The bundled basemap is a light monochrome drawing. Dimming it keeps the road
+   network as faint light lines on the dark surface, where inverting would turn
+   the roads themselves black. */
+.map .leaflet-image-layer {
+  filter: grayscale(1) brightness(0.18) contrast(1.35);
+}
+
+/* Leaflet's own tooltip is a white card; restyle it from the tokens. */
+.map .leaflet-tooltip {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-label);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-md);
+}
+
+.map .leaflet-tooltip-top::before {
+  border-top-color: var(--line-strong);
+}
+
+.map .leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--line-strong);
+}
+
+.map .leaflet-tooltip-left::before {
+  border-left-color: var(--line-strong);
+}
+
+.map .leaflet-tooltip-right::before {
+  border-right-color: var(--line-strong);
 }
 
 /* ---- Form fields ---- */
@@ -693,7 +735,7 @@ select:focus,
 textarea:focus {
   border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 3px rgb(21 27 35 / 0.14);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 
 /* A value shown for reference, not for editing. */
@@ -960,7 +1002,7 @@ input[type='radio'] {
 
 .corpus-search:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgb(21 27 35 / 0.14);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 
 .corpus-search input {
@@ -1136,7 +1178,7 @@ input[type='radio'] {
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-label);
   font-weight: 550;
-  color: #fff;
+  color: var(--on-accent);
   white-space: nowrap;
   background: var(--accent);
   border: 1px solid var(--accent);
