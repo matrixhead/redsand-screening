@@ -14,6 +14,23 @@ The ports the scripts bind can be moved with `LLAMA_PORT` and `EMBED_PORT`;
 the container uses 18080 and 18081 so the workbench can keep its own port.
 Nothing leaves the machine.
 
+## The model
+
+`models/swiftroute-0.5b-q4_k_m.gguf` is a Qwen2.5-0.5B-Instruct with a merged
+LoRA, trained on synthetic notes generated for this schema and on message
+rewrites, then quantised to Q4_K_M (380 MB, ~450 MB resident). It serves both
+features from one process at a 2048-token context.
+
+It ships with the repository, so `fetch.sh` only downloads llama.cpp and the
+embedding model. To build without the file, set `MODEL_URL` and `fetch.sh` will
+pull it instead; `git` is not used for it.
+
+Measured on 89 held-out notes and 62 held-out rewrites: 96/267 prefill checks
+and 62/62 rewrites with every fact preserved. The previous bundled model
+(LFM2.5-350M) scored 87/267 and 52/62. Fine-tuning notes live outside the repo;
+the adapter was trained in fp16 and merged before conversion because llama.cpp
+applies LoRA to this architecture incorrectly.
+
 ## Reference search
 
 `bge-small-en-v1.5` embeds the office's reference documents and the operator's

@@ -25,7 +25,8 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY backend/ ./
-# The assistant is downloaded, not committed; fetch it once at build time.
+# llama.cpp is fetched once at build time; the tuned assistant ships with the
+# context (see .dockerignore) so the build itself needs no model download.
 RUN sh ./ai/fetch.sh
 
 COPY --from=ui /ui/dist /app/frontend/dist

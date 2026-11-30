@@ -12,6 +12,8 @@ backend/*.db-shm
 frontend/node_modules
 frontend/dist
 
-# The assistant is fetched at build time, not uploaded with the context.
+# The assistant's binaries are fetched at build time; the fine-tuned model
+# ships with the context so a build works offline.
 backend/ai/bin
-backend/ai/models
+backend/ai/models/*
+!backend/ai/models/swiftroute-0.5b-q4_k_m.gguf

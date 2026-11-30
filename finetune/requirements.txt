@@ -1,0 +1,16 @@
+# Training-only dependencies. Never installed in the app image: serving needs
+# nothing here, the merged GGUF is just a file.
+#
+# torch has to match the CUDA driver, so install it first:
+#   uv pip install torch --torch-backend=auto
+transformers==5.0.0
+peft==0.22.0
+accelerate
+sentencepiece
+gguf
+safetensors
+huggingface_hub
+
+# Imported only so the training scripts can reuse the app's prompt builders.
+langchain-core
+langchain-openai

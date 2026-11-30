@@ -301,6 +301,26 @@ def _chat(schema: dict[str, Any]):
     ).with_structured_output(schema)
 
 
+# Numbers the office writes as words. A delay of "an hour" is 60 minutes even
+# though no digits appear in the note.
+_NUMBER_WORDS = {
+    "five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25,
+    "thirty": 30, "thirty five": 35, "forty": 40, "forty five": 45,
+    "fifty": 50, "sixty": 60, "ninety": 90, "an hour": 60, "one hour": 60,
+    "half an hour": 30, "half hour": 30, "a quarter of an hour": 15,
+}
+
+
+def _number_stated(value: int, note: str) -> bool:
+    """Whether the note itself gives this number, in digits or in words."""
+    # Ids and clock times are not delays: "dl-1070" must not read as 1070.
+    text = re.sub(r"\bdl[- ]?\d{4}\b|\b\d{1,2}:\d{2}\b", " ", note)
+    if re.search(rf"(?<!\d){value}(?!\d)", text):
+        return True
+    return any(number == value and phrase in note
+               for phrase, number in _NUMBER_WORDS.items())
+
+
 def _stated(value: Any, note: str) -> Any:
     """Keep only what the note actually says; drop the rest.
 
@@ -310,6 +330,9 @@ def _stated(value: Any, note: str) -> Any:
     a `reason` of "Delivered on time", whose two words each occur in the note
     without the note ever giving a reason. Leaving the field empty is the
     better failure.
+
+    Integers are grounded the same way. Without this, the number in a delivery
+    id becomes a delay: "dl-1070 running late" came back as 1070 minutes.
     """
     if isinstance(value, dict):
         kept = {key: _stated(item, note) for key, item in value.items()}
@@ -326,6 +349,9 @@ def _stated(value: Any, note: str) -> Any:
         if words and all(word in note for word in words):
             return value
         return None
+    if isinstance(value, int) and not isinstance(value, bool):
+        # The note has to give the number, or the field stays empty.
+        return value if _number_stated(value, note) else None
     return value
 
 
@@ -373,6 +399,54 @@ def _ask_kind(note: str) -> str | None:
     return _choose(note, ASK_KIND, _records(_SCHEMA))
 
 
+# The number the note itself gives, for the hint below.
+_NOTE_CODE = re.compile(r"\bdl[- ]?(\d{4})\b", re.IGNORECASE)
+
+
+def _hint(schema: dict[str, Any], path: list[str], note: str) -> None:
+    """Tell the model which record it must fill, and the note's own number.
+
+    A model this small answers a record-shaped call with the driver alone, or
+    drops the delivery number it can see. Making the record required and
+    narrowing delivery_id to the number in the note leaves it no way to do
+    either. Nothing is filled in here: the value is still the model's to write.
+    """
+    if len(path) < 2:
+        return
+    top = schema["properties"][path[0]]
+    ref = top.get("$ref") or next(
+        (x["$ref"] for x in top.get("anyOf", []) if "$ref" in x), None
+    )
+    if ref is None:
+        return
+    node = schema["$defs"][ref.rsplit("/", 1)[-1]]
+    record = path[-1]
+    node.setdefault("required", [])
+    if record not in node["required"]:
+        node["required"].append(record)
+
+    prop = node["properties"][record]
+    ref = prop.get("$ref") or next(
+        (x["$ref"] for x in prop.get("anyOf", []) if "$ref" in x), None
+    )
+    if ref is None:
+        return
+    body = schema["$defs"][ref.rsplit("/", 1)[-1]]
+    match = _NOTE_CODE.search(note)
+    if match is None or "delivery_id" not in body["properties"]:
+        return
+    old = body["properties"]["delivery_id"]
+    body["properties"]["delivery_id"] = {
+        "type": "string",
+        "enum": [f"dl-{match.group(1)}"],
+    }
+    if old.get("description"):
+        body["properties"]["delivery_id"]["description"] = old["description"]
+    body.setdefault("required", [])
+    if "delivery_id" not in body["required"]:
+        body["required"].append("delivery_id")
+
+
 def prefill(
     note: str, kind: Kind | None = None, record: str | None = None
 ) -> dict[str, Any]:
@@ -414,6 +488,7 @@ def prefill(
 
     try:
         schema = _branch_response(path)
+        _hint(schema, path, text)
         system = HEAD
         if copying:
             system += (

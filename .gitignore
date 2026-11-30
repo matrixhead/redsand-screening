@@ -5,7 +5,10 @@ __pycache__/
 *.db-wal
 *.db-shm
 backend/ai/bin/
-backend/ai/models/
+# The fine-tuned assistant ships with the deploy but stays out of git history.
+backend/ai/models/*
+# Training artefacts: data and briefs are committed, outputs are not.
+finetune/work/
 .playwright-mcp/
 test-results/
 playwright-report/

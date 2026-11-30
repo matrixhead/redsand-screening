@@ -56,8 +56,8 @@ SEED_ROUTES = (
 SEED_FIELD_REPORTS = (
     (1, "Delivery dl-9534 done, signed for by the receptionist."),
     (2, "Delivery dl-6818 failed, nobody at 59 St Matthew's Street. Card left."),
-    (3, "Running about 20 minutes late, still on my way to dl-9931."),
-    (4, "Nobody is answering at dl-8334 and there is no safe place on the order. Do I card it?"),
+    (3, "dl-9931 is running about 20 minutes late, stuck at the lights."),
+    (4, "What do I do with the dl-8334 stop, gate locked?"),
 )
 
 # One customer enquiry for each ticket type: a late delivery and a cancellation.

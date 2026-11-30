@@ -5,7 +5,11 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 BUILD=b12823
-MODEL=LFM2.5-350M-Q4_K_M.gguf
+# The assistant is fine-tuned in-house for this schema: Qwen2.5-0.5B-Instruct
+# with a merged LoRA, quantised to Q4_K_M. The file ships beside the app, so a
+# build needs no network; set MODEL_URL to fetch it when it is missing.
+MODEL=swiftroute-0.5b-q4_k_m.gguf
+MODEL_URL=${MODEL_URL:-}
 EMBED=bge-small-en-v1.5-q8_0.gguf
 
 mkdir -p "$HERE/bin" "$HERE/models"
@@ -18,10 +22,12 @@ if [ ! -x "$HERE/bin/llama-server" ]; then
 fi
 
 if [ ! -f "$HERE/models/$MODEL" ]; then
+  if [ -z "$MODEL_URL" ]; then
+    echo "missing $HERE/models/$MODEL; set MODEL_URL to fetch it" >&2
+    exit 1
+  fi
   echo "fetching $MODEL"
-  curl -fL --progress-bar \
-    "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/$MODEL" \
-    -o "$HERE/models/$MODEL"
+  curl -fL --progress-bar "$MODEL_URL" -o "$HERE/models/$MODEL"
 fi
 
 if [ ! -f "$HERE/models/$EMBED" ]; then
