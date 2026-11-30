@@ -185,9 +185,8 @@ export const updateEntry = (id, changes) =>
     body: JSON.stringify(changes),
   })
 
-// Demo mode: pins the assistant's sampling seed for this browser, and a
-// restart also puts this browser's own copy of the data back to the seed set.
+// Demo mode: pins the assistant's sampling seed for this browser.
 export const getDemo = () => request('/api/demo')
 
-export const startDemo = () =>
-  request('/api/demo/start?reset=true', { method: 'POST' })
+// Puts this browser's own copy of the data back to the seed set.
+export const resetAll = () => request('/api/reset', { method: 'POST' })

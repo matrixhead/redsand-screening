@@ -121,13 +121,10 @@ def demo_state() -> dict[str, Any]:
     return demo.state()
 
 
-@app.post("/api/demo/start")
-def demo_start(request: Request, reset: bool = Query(True)) -> dict[str, Any]:
-    """Start the demo for this browser. A restart also reseeds its own copy."""
-    state: dict[str, Any] = {"on": True, "seed": demo.SEED}
-    if reset:
-        state["rows"] = sessions.reset(request.state.session_id)
-    return state
+@app.post("/api/reset")
+def reset_data(request: Request) -> dict[str, Any]:
+    """Put this browser's copy back to the seed set. Nobody else's moves."""
+    return {"rows": sessions.reset(request.state.session_id)}
 
 
 @app.get("/api/internal-corpus/search", response_model=list[CorpusHit])

@@ -1,4 +1,4 @@
-import { DEMO_KEY, getDemo, read, startDemo, write } from './api'
+import { DEMO_KEY, getDemo, read, resetAll, write } from './api'
 
 // One small store for the demo chrome. The corner control, the intro card and
 // the (later) walkthrough all read the same state, and it has to outlive route
@@ -94,16 +94,13 @@ export function exitDemo() {
   set({ on: false, intro: false })
 }
 
-// Starting again is the reset: this browser's copy goes back to the seed set.
-export async function startAgain() {
-  setOn(true)
-  try {
-    const started = await startDemo()
-    for (const key of SESSION_KEYS) sessionStorage.removeItem(key)
-    remember()
-    set({ on: true, seed: started.seed, intro: true, failed: false })
-    window.location.hash = '/'
-  } catch {
-    set({ failed: true })
-  }
+// The top-bar reset: this browser's copy goes back to the seed set, and any
+// scratch the last screen left behind is dropped. The demo switch is untouched.
+export async function resetData() {
+  const reset = await resetAll()
+  for (const key of SESSION_KEYS) sessionStorage.removeItem(key)
+  // Every screen is holding rows from before the reset, so start it again.
+  window.location.hash = '/'
+  window.location.reload()
+  return reset
 }
