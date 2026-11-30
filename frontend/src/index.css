@@ -707,41 +707,6 @@ button.link:hover:not(:disabled) {
 
 .leaflet-container {
   font: inherit;
-  background: var(--surface);
-}
-
-/* The bundled basemap is a light monochrome drawing. Dimming it keeps the road
-   network as faint light lines on the dark surface, where inverting would turn
-   the roads themselves black. */
-.map .leaflet-image-layer {
-  filter: grayscale(1) brightness(0.18) contrast(1.35);
-}
-
-/* Leaflet's own tooltip is a white card; restyle it from the tokens. */
-.map .leaflet-tooltip {
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--text-label);
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-xs);
-  box-shadow: var(--shadow-md);
-}
-
-.map .leaflet-tooltip-top::before {
-  border-top-color: var(--line-strong);
-}
-
-.map .leaflet-tooltip-bottom::before {
-  border-bottom-color: var(--line-strong);
-}
-
-.map .leaflet-tooltip-left::before {
-  border-left-color: var(--line-strong);
-}
-
-.map .leaflet-tooltip-right::before {
-  border-right-color: var(--line-strong);
 }
 
 /* ---- Form fields ---- */
