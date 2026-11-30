@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import AiIcon from '../AiIcon'
+import BusyLabel from '../BusyLabel'
 import {
   getOutboundMessage,
   rewriteMessage,
@@ -161,7 +163,12 @@ export default function OutboundMessagePage({ messageId }) {
                   disabled={Boolean(busy) || msg.trim() === ''}
                   onClick={() => polish()}
                 >
-                  {busy === 'rewrite' ? 'Rewriting…' : 'Rewrite with AI'}
+                  <AiIcon active={busy === 'rewrite'} />
+                  <BusyLabel
+                    busy={busy === 'rewrite'}
+                    idle="Rewrite with AI"
+                    active="Rewriting…"
+                  />
                 </button>
                 <button
                   type="button"
@@ -201,7 +208,12 @@ export default function OutboundMessagePage({ messageId }) {
                         disabled={Boolean(busy)}
                         onClick={() => polish(instruction)}
                       >
-                        {busy === 'rewrite' ? 'Rewriting…' : 'Rewrite'}
+                        <AiIcon active={busy === 'rewrite'} />
+                        <BusyLabel
+                          busy={busy === 'rewrite'}
+                          idle="Rewrite"
+                          active="Rewriting…"
+                        />
                       </button>
                       <button
                         type="button"

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import AiIcon from './AiIcon'
+import BusyLabel from './BusyLabel'
 import { prefillNote } from './api'
 import { pageCountFor } from './formSteps'
 import { fillBlanks, initialValues, isOptional, kindValues, labelOf, toPayload, unwrap } from './schema'
@@ -244,7 +246,12 @@ export default function SchemaForm({
             onClick={suggest}
             disabled={suggesting || !values.note?.trim() || !kinds.includes(values.kind)}
           >
-            {suggesting ? 'Reading…' : 'Suggest fields'}
+            <AiIcon active={suggesting} />
+            <BusyLabel
+              busy={suggesting}
+              idle="Suggest fields"
+              active="Reading…"
+            />
           </button>
           {suggestion && <p className="hint">{suggestion}</p>}
         </div>

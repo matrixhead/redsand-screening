@@ -563,6 +563,60 @@ button.link:hover:not(:disabled) {
   color: var(--ink);
 }
 
+/* The assistant's spark, sitting in the button that starts an AI flow. It takes
+   the button's ink and weight, so it fades with the control when disabled. */
+.btn-icon {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+  margin-inline-end: var(--space-2);
+}
+
+/* Both wordings sit in one cell, so the button keeps the wider width and does
+   not jump when the busy label replaces the idle one. */
+.btn-label {
+  display: inline-grid;
+}
+
+.btn-label > * {
+  grid-area: 1 / 1;
+}
+
+.btn-label .is-out {
+  visibility: hidden;
+}
+
+/* While the model is working, the two points twinkle out of phase, so the
+   button shows that something is running without a spinner of its own. */
+.btn-icon.is-active .ai-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ai-twinkle 1.15s ease-in-out infinite;
+}
+
+.btn-icon.is-active .ai-spark-small {
+  animation-delay: 0.28s;
+}
+
+@keyframes ai-twinkle {
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(0.84) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-icon.is-active .ai-spark {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 /* ---- Surfaces ---- */
 
 .panel {
