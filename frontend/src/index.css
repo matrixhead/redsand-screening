@@ -162,17 +162,160 @@ h1 {
   white-space: nowrap;
 }
 
-.brand::before {
-  content: '';
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 3px;
-  background: var(--accent);
+.brand .logo {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  /* The mark's ink sits low in its box; lift it to the text's optical centre. */
+  transform: translateY(-2px);
 }
 
-.brand span {
+.brand-word {
+  font-weight: 650;
+}
+
+/* The wordmark stacks: name over role, so the bar stays one short line. */
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  line-height: 1.15;
+  text-align: right;
+}
+
+.brand-sub {
+  font-size: var(--text-label);
   font-weight: 450;
+  letter-spacing: 0.02em;
   color: var(--ink-faint);
+}
+
+/* The mark rests on its finished form; hovering the wordmark re-inks it. The
+   resting mark fades to a trace while the copy above draws, so the redraw
+   starts from a soft state instead of blinking back to an empty frame. */
+.logo-dot,
+.logo-ping {
+  transform-box: view-box;
+  transform-origin: 14.25px 50.5px;
+}
+
+.logo-ribbon-mask,
+.logo-head-mask {
+  stroke-dasharray: 104 104;
+  stroke-dashoffset: 0;
+}
+
+.logo-ping {
+  opacity: 0;
+}
+
+.brand:hover .logo-base {
+  animation: logo-base 1.2s ease both;
+}
+
+@keyframes logo-base {
+  0% {
+    opacity: 1;
+  }
+  14%,
+  80% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.brand:hover .logo-ribbon-mask,
+.brand:hover .logo-head-mask,
+.brand:hover .logo-dot,
+.brand:hover .logo-ping {
+  animation-duration: 1.2s;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-fill-mode: both;
+}
+
+.brand:hover .logo-ribbon-mask {
+  animation-name: logo-draw;
+}
+
+.brand:hover .logo-head-mask {
+  animation-name: logo-head;
+}
+
+.brand:hover .logo-dot {
+  animation-name: logo-dot;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand:hover .logo-ping {
+  animation-name: logo-ping;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes logo-draw {
+  from {
+    stroke-dashoffset: 104;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes logo-head {
+  0%,
+  48% {
+    stroke-dashoffset: 104;
+  }
+  72%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes logo-dot {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  16% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  32%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes logo-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.4;
+  }
+  60%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand:hover .logo-base,
+  .brand:hover .logo-ribbon-mask,
+  .brand:hover .logo-head-mask,
+  .brand:hover .logo-dot,
+  .brand:hover .logo-ping {
+    animation: none;
+  }
+
+  .logo-ping {
+    display: none;
+  }
 }
 
 .appbar-actions {
@@ -1306,9 +1449,13 @@ input[type='radio'] {
 }
 
 @media (max-width: 520px) {
-  /* The tabs are the navigation: drop the wordmark so they get the whole bar. */
-  .brand {
+  /* The tabs are the navigation: keep the mark, drop the words so they get the bar. */
+  .brand-text {
     display: none;
+  }
+
+  .brand {
+    gap: 0;
   }
 
   /* Four tabs share one bar: tighter type keeps the labels legible. */

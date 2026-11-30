@@ -1,3 +1,4 @@
+import Logo from './Logo'
 import Nav from './Nav'
 
 // One frame for every screen: the bar holds still, only the page below changes.
@@ -16,7 +17,11 @@ export default function Shell({
       <header className="appbar">
         <div className="appbar-inner">
           <a className="brand" href="#/">
-            SwiftRoute <span>Intake</span>
+            <Logo />
+            <span className="brand-text">
+              <span className="brand-word">SwiftRoute</span>
+              <span className="brand-sub">Intake</span>
+            </span>
           </a>
           <Nav />
           <div className="appbar-actions">{actions}</div>
