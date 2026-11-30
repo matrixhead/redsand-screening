@@ -25,9 +25,12 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY backend/ ./
-# llama.cpp is fetched once at build time; the tuned assistant ships with the
-# context (see .dockerignore) so the build itself needs no model download.
-RUN sh ./ai/fetch.sh
+# llama.cpp is fetched once at build time; the tuned assistant normally ships
+# with the context (see .dockerignore) so the build needs no model download.
+# A deployment that has no copy in the context can set MODEL_URL and the same
+# step pulls it instead.
+ARG MODEL_URL
+RUN MODEL_URL="$MODEL_URL" sh ./ai/fetch.sh
 
 COPY --from=ui /ui/dist /app/frontend/dist
 COPY start.sh /app/start.sh
