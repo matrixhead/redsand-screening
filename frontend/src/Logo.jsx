@@ -21,16 +21,14 @@ export default function Logo() {
             strokeLinecap="round"
             fill="none"
           />
-          <line
+          {/* A disc at the ribbon's end cap. The head blooms out of it; a
+              straight wipe revealed the concave arrow base as a sliver. */}
+          <circle
             className="logo-head-mask"
-            x1="41"
-            y1="16.5"
-            x2="55"
-            y2="16.5"
-            pathLength="100"
-            stroke="#FFFFFF"
-            strokeWidth="17"
-            strokeLinecap="butt"
+            cx="43"
+            cy="16.5"
+            r="13.5"
+            fill="#FFFFFF"
           />
         </mask>
       </defs>
