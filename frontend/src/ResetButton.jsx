@@ -81,9 +81,9 @@ export default function ResetButton() {
           >
             <h2 id="reset-title">Reset the sample data?</h2>
             <p>
-              This puts this browser's copy back to the seed set. Entries, notes
-              and messages you added are removed; other browsers are not
-              affected.
+              This puts this browser's copy back to the seed set and starts the
+              demo again. Entries, notes and messages you added are removed;
+              other browsers are not affected.
             </p>
             {failed && (
               <p className="dialog-error" role="alert">
