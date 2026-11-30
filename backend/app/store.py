@@ -218,7 +218,10 @@ def list_routes() -> list[dict[str, Any]]:
     """The run list, in route-number order."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT route_id, city, driver FROM routes ORDER BY route_id"
+            "SELECT r.route_id, r.city, r.driver, e.contact FROM routes r"
+            " LEFT JOIN employees e"
+            " ON e.name = r.driver AND e.designation = 'Driver'"
+            " ORDER BY r.route_id"
         ).fetchall()
     return [dict(row) for row in rows]
 

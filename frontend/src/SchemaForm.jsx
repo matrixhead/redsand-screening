@@ -142,7 +142,7 @@ export default function SchemaForm({
     latest.current = values
   }, [values])
 
-  // A page plan only applies to a few kinds, and never to a processed entry.
+  // A page plan only applies to a few kinds, and never to a saved entry.
   // `step` is clamped so a plan that disappears drops back to page one.
   const pages = readOnly ? null : pageCountFor(values)
   const [step, setStep] = useState(0)
@@ -221,7 +221,7 @@ export default function SchemaForm({
         <p className="hint">Created {new Date(values.created_at).toLocaleString()}</p>
       )}
 
-      {readOnly && <p className="hint">Processed. This entry cannot be edited.</p>}
+      {readOnly && <p className="hint">Saved. This entry cannot be edited.</p>}
 
       {firstPage && (
         <label className="field" htmlFor="note">
@@ -265,7 +265,7 @@ export default function SchemaForm({
       <div className="actions">
         {!readOnly && (
           <button type="submit" disabled={saving || !kinds.includes(values.kind)}>
-            {lastPage ? (saving ? 'Processing…' : 'Process') : 'Next'}
+            {lastPage ? (saving ? 'Saving…' : 'Save entry') : 'Next'}
           </button>
         )}
         {!readOnly && pages && active > 0 && (

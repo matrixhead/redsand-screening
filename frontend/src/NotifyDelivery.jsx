@@ -147,17 +147,17 @@ export default function NotifyDelivery({ values, action, onChange }) {
             <p className="hint">
               {canMark
                 ? failed
-                  ? `Processing also logs delivery ${deliveryId} as a failed attempt on ${stop.route_id}.`
-                  : `Processing also marks delivery ${deliveryId} as delivered on ${stop.route_id}.`
+                  ? `Saving also logs delivery ${deliveryId} as a failed attempt on ${stop.route_id}.`
+                  : `Saving also marks delivery ${deliveryId} as delivered on ${stop.route_id}.`
                 : failed
-                  ? `Delivery ${deliveryId} is not on a run, so the failed attempt cannot be logged.`
-                  : `Delivery ${deliveryId} is not on a run, so it cannot be marked delivered.`}
+                  ? `Delivery ${deliveryId} is not on a route, so the failed attempt cannot be logged.`
+                  : `Delivery ${deliveryId} is not on a route, so it cannot be marked delivered.`}
             </p>
           )}
 
           {delivery && (
             <fieldset>
-              <legend>When this entry is processed</legend>
+              <legend>When you save</legend>
               <label className="check">
                 <input
                   type="radio"

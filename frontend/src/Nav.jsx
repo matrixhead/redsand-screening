@@ -1,7 +1,7 @@
 import { useRoute } from './router'
 
-// Four screens, four tabs: taking work in, the route board, driver messages,
-// and customer contact.
+// Four screens, four tabs: taking work in, the route board, and the two sides
+// of the inbox.
 export default function Nav() {
   const route = useRoute()
   const onRoutes = route === '/routes'
@@ -31,14 +31,14 @@ export default function Nav() {
         className={onDrivers ? 'active' : undefined}
         aria-current={onDrivers ? 'page' : undefined}
       >
-        Driver messages
+        Drivers
       </a>
       <a
         href="#/relations"
         className={onRelations ? 'active' : undefined}
         aria-current={onRelations ? 'page' : undefined}
       >
-        Customer relations
+        Customers
       </a>
     </nav>
   )

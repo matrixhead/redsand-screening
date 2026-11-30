@@ -103,6 +103,10 @@ export default function EntriesPage() {
 
   return (
     <Shell fill>
+      <header className="page-head">
+        <h1>Intake</h1>
+        <p className="hint">Capture what came in, then turn it into an entry.</p>
+      </header>
       <div className="home">
         <section className="home-main">
           {kinds.length > 0 && (
@@ -136,7 +140,7 @@ export default function EntriesPage() {
               </label>
               <div className="actions">
                 <button type="submit" disabled={saving || !note.trim() || !quickKind}>
-                  {saving ? 'Adding…' : 'Add'}
+                  {saving ? 'Saving…' : 'Save note'}
                 </button>
               </div>
             </form>
@@ -156,7 +160,7 @@ export default function EntriesPage() {
                   <li key={entry.id}>
                     <a href={`#/entries/${entry.id}`}>
                       <small>
-                        {[entry.data?.kind && labelOf(entry.data.kind), entry.draft && 'Queued']
+                        {[entry.data?.kind && labelOf(entry.data.kind), entry.draft && 'Draft']
                           .filter(Boolean)
                           .join(' · ')}
                       </small>
@@ -169,10 +173,10 @@ export default function EntriesPage() {
           </section>
         </section>
 
-        <aside className="home-side" aria-label="Incoming reports">
-          <Feed title="Field reports" loading={feedsLoading} error={feedsError}>
+        <aside className="home-side" aria-label="Inbox">
+          <Feed title="Driver inbox" loading={feedsLoading} error={feedsError}>
             {reports.length === 0 ? (
-              <p>No reports yet.</p>
+              <p>No driver messages yet.</p>
             ) : (
               <ul className="feed">
                 {reports.map((report) => (
@@ -191,7 +195,7 @@ export default function EntriesPage() {
                         )
                       }
                     >
-                      Make entry
+                      Start entry
                     </button>
                   </li>
                 ))}
@@ -200,12 +204,12 @@ export default function EntriesPage() {
           </Feed>
 
           <Feed
-            title="Customer enquiries"
+            title="Customer inbox"
             loading={feedsLoading}
             error={feedsError}
           >
             {enquiries.length === 0 ? (
-              <p>No enquiries yet.</p>
+              <p>No customer enquiries yet.</p>
             ) : (
               <ul className="feed">
                 {enquiries.map((enquiry) => (
@@ -217,7 +221,7 @@ export default function EntriesPage() {
                         openInForm('customer_ticket', enquiry.msg, 'enquiry', enquiry.pk)
                       }
                     >
-                      Make entry
+                      Start entry
                     </button>
                   </li>
                 ))}

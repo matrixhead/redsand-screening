@@ -45,7 +45,7 @@ export default function NewOutboundMessagePage() {
       }
     >
       <header className="page-head">
-        <h1>New outbound message</h1>
+        <h1>New customer message</h1>
         <p className="hint">Saved as a draft; nothing is sent until you send it.</p>
       </header>
 
@@ -61,7 +61,7 @@ export default function NewOutboundMessagePage() {
         </label>
 
         <label className="field">
-          <span>Contact</span>
+          <span>Phone</span>
           <input
             value={contact}
             onChange={(event) => setContact(event.target.value)}
@@ -83,7 +83,7 @@ export default function NewOutboundMessagePage() {
 
         <div className="actions">
           <button type="submit" disabled={saving || !valid}>
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? 'Saving…' : 'Save draft'}
           </button>
           <a className="button ghost" href="#/relations">
             Cancel

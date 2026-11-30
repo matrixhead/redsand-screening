@@ -324,6 +324,8 @@ class Route(BaseModel):
     route_id: str
     city: str
     driver: str
+    contact: str | None = None
+    """The driver's work number, when it is on file."""
 
 
 class DeliveryStop(BaseModel):

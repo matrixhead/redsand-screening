@@ -49,7 +49,7 @@ export default function RoutesPage() {
     <Shell>
       <header className="page-head">
         <h1>Routes</h1>
-        <p className="hint">Pick a city, then the run you want to see.</p>
+        <p className="hint">Pick a city, then the route you want to see.</p>
       </header>
 
       {loading && <p>Loading…</p>}
@@ -61,7 +61,7 @@ export default function RoutesPage() {
 
       {!loading && !error && routes.length > 0 && (
         <section className="panel">
-          <h2 className="section-title">Find a run</h2>
+          <h2 className="section-title">Find a route</h2>
           <div className="filter-row">
             <label className="field" htmlFor="route-city">
               <span>City</span>
@@ -122,7 +122,7 @@ export default function RoutesPage() {
               <dd>{current ? labelOf(current.status) : '—'}</dd>
             </div>
             <div>
-              <dt>Last reported stop</dt>
+              <dt>Current stop</dt>
               <dd>{current ? `Stop ${current.current_position}` : '—'}</dd>
             </div>
           </dl>

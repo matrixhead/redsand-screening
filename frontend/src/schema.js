@@ -146,9 +146,22 @@ export function fillBlanks(values, proposed) {
   return { values: next, changed }
 }
 
+// The screen's words for values the schema only knows by internal name. Keys
+// and generated titles both land here, so one thing is spelled one way.
+const DISPLAY = {
+  query: 'Question',
+  field_update: 'Driver report',
+  customer_ticket: 'Customer enquiry',
+  unsuccessful_delivery: 'Failed delivery',
+  delivery_id: 'Delivery number',
+  left_with: 'Left with',
+  minutes_late: 'Minutes late',
+}
+
 export function labelOf(key, ...nodes) {
+  if (DISPLAY[key]) return DISPLAY[key]
   const titled = nodes.find((node) => node?.title)
-  if (titled) return titled.title
+  if (titled) return DISPLAY[titled.title] ?? titled.title
   const words = key.replaceAll('_', ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }

@@ -8,7 +8,7 @@ import { when } from '../format'
 import Shell from '../Shell'
 
 const TABS = [
-  { id: 'enquiries', label: 'Customer enquiries' },
+  { id: 'enquiries', label: 'Inbox' },
   { id: 'outbound', label: 'Outbound' },
 ]
 
@@ -95,7 +95,7 @@ export default function RelationsPage() {
         setOutbound(loadedOutbound)
       })
       .catch(() => {
-        if (live) setError('Could not load customer relations.')
+        if (live) setError('Could not load customer messages.')
       })
       .finally(() => {
         if (live) setLoading(false)
@@ -120,11 +120,11 @@ export default function RelationsPage() {
   return (
     <Shell>
       <header className="page-head">
-        <h1>Customer relations</h1>
-        <p className="hint">What customers have sent in, and what is going out.</p>
+        <h1>Customer messages</h1>
+        <p className="hint">What customers send in, and what goes out to them.</p>
       </header>
 
-      <div className="subtabs" role="tablist" aria-label="Customer relations">
+      <div className="subtabs" role="tablist" aria-label="Customer messages">
         {TABS.map((entry) => (
           <button
             key={entry.id}
@@ -151,14 +151,12 @@ export default function RelationsPage() {
           aria-labelledby="relations-enquiries-tab"
         >
           {enquiries.length === 0 ? (
-            <p>No enquiries yet.</p>
+            <p>No customer enquiries yet.</p>
           ) : (
             <ul className="entries">
               {enquiries.map((enquiry) => (
                 <li key={enquiry.pk}>
-                  <small>
-                    Enquiry {enquiry.pk} · {when(enquiry.created_at)}
-                  </small>
+                  <small>{when(enquiry.created_at)}</small>
                   <span>{enquiry.msg}</span>
                 </li>
               ))}
@@ -176,7 +174,7 @@ export default function RelationsPage() {
         >
           <div className="panel-bar">
             <a className="button" href="#/relations/outbound/new">
-              New message
+              New customer message
             </a>
           </div>
 

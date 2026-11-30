@@ -10,7 +10,7 @@ import { SEED_KEY } from './EntriesPage'
 import Shell from '../Shell'
 
 const TABS = [
-  { id: 'reports', label: 'Field reports' },
+  { id: 'reports', label: 'Inbox' },
   { id: 'outbound', label: 'Outbound' },
 ]
 
@@ -138,7 +138,7 @@ export default function DriverMessagesPage() {
     <Shell>
       <header className="page-head">
         <h1>Driver messages</h1>
-        <p className="hint">What drivers report in, and what is going out to them.</p>
+        <p className="hint">What drivers send in, and what goes out to them.</p>
       </header>
 
       <div className="subtabs" role="tablist" aria-label="Driver messages">
@@ -168,7 +168,7 @@ export default function DriverMessagesPage() {
           aria-labelledby="driver-reports-tab"
         >
           {reports.length === 0 ? (
-            <p>No field reports yet.</p>
+            <p>No inbox messages yet.</p>
           ) : (
             <ul className="entries">
               {reports.map((report) => (
@@ -181,7 +181,7 @@ export default function DriverMessagesPage() {
                   </div>
                   <div className="entry-actions">
                     <button type="button" onClick={() => openInForm(report)}>
-                      Make entry
+                      Start entry
                     </button>
                   </div>
                 </li>
@@ -200,12 +200,12 @@ export default function DriverMessagesPage() {
         >
           <div className="panel-bar">
             <a className="button" href="#/driver-messages/new">
-              New message
+              New driver message
             </a>
           </div>
 
           {messages.length === 0 ? (
-            <p>No driver messages yet.</p>
+            <p>No outbound messages yet.</p>
           ) : (
             <ul className="entries">
               {messages.map((message) => (

@@ -111,7 +111,7 @@ export default function OutboundMessagePage({ messageId }) {
       }
     >
       <header className="page-head">
-        <h1>{message?.sent ? 'Sent message' : 'Outbound message'}</h1>
+        <h1>{message?.sent ? 'Sent message' : 'Draft customer message'}</h1>
       </header>
 
       {loadError && (
@@ -133,7 +133,7 @@ export default function OutboundMessagePage({ messageId }) {
           </label>
 
           <label className="field">
-            <span>Contact</span>
+            <span>Phone</span>
             <input
               value={contact}
               onChange={(event) => setContact(event.target.value)}
@@ -232,7 +232,7 @@ export default function OutboundMessagePage({ messageId }) {
               disabled={message.sent || Boolean(busy) || !valid}
               onClick={(event) => submit(event, true)}
             >
-              {busy === 'sent' ? 'Sending…' : 'Sent'}
+              {busy === 'sent' ? 'Sending…' : 'Send'}
             </button>
             <a className="button ghost" href="#/relations">
               Cancel

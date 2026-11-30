@@ -136,7 +136,7 @@ export default function EntryFormPage({ entryId }) {
     }
 
     if (driving && action.mode !== 'none' && action.driverRouteId === null) {
-      setSaveError('Still loading the run. Try again in a moment.')
+      setSaveError('Still loading the route. Try again in a moment.')
       return
     }
 
@@ -151,17 +151,17 @@ export default function EntryFormPage({ entryId }) {
     }
 
     if (selected.length > 0 && !action.template.trim()) {
-      setSaveError('Write a message before processing.')
+      setSaveError('Write a message before saving.')
       return
     }
 
     if (driving && action.mode !== 'none' && action.driverRouteId && !action.template.trim()) {
-      setSaveError('Write a message before processing.')
+      setSaveError('Write a message before saving.')
       return
     }
 
     if (answering && action.mode !== 'none' && action.driverRouteId && !action.template.trim()) {
-      setSaveError('Write an answer before processing.')
+      setSaveError('Write an answer before saving.')
       return
     }
 
@@ -256,7 +256,7 @@ export default function EntryFormPage({ entryId }) {
         }
         setSaveError(
           error?.status === 409
-            ? 'This entry is processed and cannot be edited.'
+            ? 'This entry is saved and cannot be edited.'
             : 'Could not save. Try again.',
         )
       })
@@ -266,11 +266,13 @@ export default function EntryFormPage({ entryId }) {
   // A quick note stays open until the form is saved; then it is final.
   const readOnly = Boolean(entry && !entry.draft)
   const heading = readOnly
-    ? 'Processed entry'
+    ? 'Saved entry'
     : onActionPage
-      ? 'Suggested action'
+      ? 'Follow-up'
       : entryId
-        ? 'Edit entry'
+        ? entry?.draft
+          ? 'Complete entry'
+          : 'Edit entry'
         : 'New entry'
 
   return (

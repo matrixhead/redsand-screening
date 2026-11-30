@@ -192,7 +192,7 @@ export default function NotifyCustomers({ values, action, onChange }) {
     <section className="notify">
       <h2>Notify customers about the delay</h2>
       <p className="hint">
-        Write one message for the customers still waiting on this run.
+        Write one message for the customers still waiting on this route.
       </p>
 
       {!data && !error && <p>Loading deliveries…</p>}
@@ -204,7 +204,7 @@ export default function NotifyCustomers({ values, action, onChange }) {
             <legend>Customers still waiting</legend>
             {candidates.length === 0 ? (
               <p className="hint">
-                No run was found for this report, so there is no one to notify.
+                No route was found for this report, so there is no one to notify.
               </p>
             ) : (
               <>
@@ -276,7 +276,7 @@ export default function NotifyCustomers({ values, action, onChange }) {
           )}
 
           <fieldset>
-            <legend>When this entry is processed</legend>
+            <legend>When you save</legend>
             <label className="check">
               <input
                 type="radio"

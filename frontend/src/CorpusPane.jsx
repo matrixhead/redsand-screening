@@ -48,7 +48,7 @@ export default function CorpusPane({ question, onInsert }) {
     setPicked(null)
     getCorpusDocument(id)
       .then(setDocument)
-      .catch(() => setDocumentError('Could not open this document.'))
+      .catch(() => setDocumentError('Could not open this guide.'))
   }
 
   // A selected passage offers a one-click hand-off to the answer box. The tooltip
@@ -102,15 +102,15 @@ export default function CorpusPane({ question, onInsert }) {
     >
       <h2>Find a guide</h2>
       <p className="hint">
-        The office's reference documents. The document is the rule.
+        The office's guides. Where a guide is clear, the guide is the rule.
       </p>
 
       <div className="corpus-search">
         <input
           type="search"
           value={text}
-          placeholder="Search the guides"
-          aria-label="Search the reference documents"
+          placeholder="Search guides"
+          aria-label="Search guides"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
@@ -169,7 +169,7 @@ export default function CorpusPane({ question, onInsert }) {
                   document.keywords.length > 0 ||
                   document.questions.length > 0) && (
                   <details className="corpus-note">
-                    <summary>Search note (generated, not policy)</summary>
+                    <summary>Match note (auto-generated)</summary>
                     {document.summary && <p>{document.summary}</p>}
                     {document.keywords.length > 0 && (
                       <p className="corpus-keywords">

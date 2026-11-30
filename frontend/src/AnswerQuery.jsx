@@ -83,7 +83,7 @@ export default function AnswerQuery({ values, action, onChange }) {
               </p>
             ) : !route ? (
               <p className="hint">
-                {driverName} has no run to message.
+                {driverName} has no route to message.
               </p>
             ) : (
               <ul className="notify-list">
@@ -114,7 +114,7 @@ export default function AnswerQuery({ values, action, onChange }) {
               </div>
 
               <fieldset>
-                <legend>When this entry is processed</legend>
+                <legend>When you save</legend>
                 <label className="check">
                   <input
                     type="radio"

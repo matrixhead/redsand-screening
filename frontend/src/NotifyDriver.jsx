@@ -23,7 +23,7 @@ export default function NotifyDriver({ values, action, onChange }) {
         setData({ deliveries, stops, routes })
       })
       .catch(() => {
-        if (live) setError('Could not load the run for this enquiry.')
+        if (live) setError('Could not load the route for this enquiry.')
       })
     return () => {
       live = false
@@ -96,10 +96,10 @@ export default function NotifyDriver({ values, action, onChange }) {
           : 'Ask the driver about this delivery'}
       </h2>
       <p className="hint">
-        Write one message for the driver who has this delivery on their run.
+        Write one message for the driver who has this delivery on their route.
       </p>
 
-      {!data && !error && <p>Loading run…</p>}
+      {!data && !error && <p>Loading route…</p>}
       {error && <p role="alert">{error}</p>}
 
       {data && (
@@ -108,12 +108,12 @@ export default function NotifyDriver({ values, action, onChange }) {
             <legend>Driver</legend>
             {!deliveryId ? (
               <p className="hint">
-                This enquiry has no delivery number, so there is no run to
+                This enquiry has no delivery number, so there is no route to
                 check.
               </p>
             ) : !stop ? (
               <p className="hint">
-                Delivery {deliveryId} is not on a run, so there is no driver to
+                Delivery {deliveryId} is not on a route, so there is no driver to
                 message.
               </p>
             ) : (
@@ -147,14 +147,14 @@ export default function NotifyDriver({ values, action, onChange }) {
               </label>
               <p className="hint">
                 The message replaces <code>{DELIVERY_PLACEHOLDER}</code> with
-                the delivery number. Processing leaves the run as it is.
+                the delivery number. Saving leaves the route as it is.
               </p>
             </div>
           )}
 
           {stop && (
             <fieldset>
-              <legend>When this entry is processed</legend>
+              <legend>When you save</legend>
               <label className="check">
                 <input
                   type="radio"

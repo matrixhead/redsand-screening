@@ -21,7 +21,7 @@ export default function NewDriverMessagePage() {
         if (live) setRoutes(loaded)
       })
       .catch(() => {
-        if (live) setError('Could not load the runs.')
+        if (live) setError('Could not load the routes.')
       })
     return () => {
       live = false
@@ -70,7 +70,13 @@ export default function NewDriverMessagePage() {
           <select
             id="driver-message-route"
             value={routeId}
-            onChange={(event) => setRouteId(event.target.value)}
+            onChange={(event) => {
+              const next = routes.find((r) => r.route_id === event.target.value)
+              setRouteId(event.target.value)
+              // The contact is the driver's number on file; the operator can
+              // still type over it.
+              setContact(next?.contact ?? '')
+            }}
             autoFocus
           >
             <option value="" disabled>
@@ -85,12 +91,14 @@ export default function NewDriverMessagePage() {
         </label>
 
         <label className="field">
-          <span>Contact</span>
+          <span>Phone</span>
           <input
             value={contact}
             onChange={(event) => setContact(event.target.value)}
             inputMode="tel"
-            placeholder="Leave blank for the driver's number"
+            placeholder={
+              routeId ? 'No number on file' : "The driver's number"
+            }
           />
         </label>
 
@@ -107,7 +115,7 @@ export default function NewDriverMessagePage() {
 
         <div className="actions">
           <button type="submit" disabled={saving || !valid}>
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? 'Saving…' : 'Save draft'}
           </button>
           <a className="button ghost" href="#/driver-messages">
             Cancel
