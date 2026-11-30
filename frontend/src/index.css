@@ -1563,6 +1563,156 @@ input[type='radio'] {
   }
 }
 
+/* ---- Demo mode: a corner control and the card that explains it ---- */
+
+/* The control stays put on every screen, so leaving the demo never means
+   looking for it. The dot alone says whether demo mode is running. */
+.demo-dock {
+  position: fixed;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 50;
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.demo-badge,
+.demo-leave {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: var(--text-label);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.demo-badge:hover:not(:disabled),
+.demo-leave:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.demo-leave {
+  border-left: 1px solid var(--line);
+  color: var(--ink-faint);
+}
+
+.demo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: demo-pulse 2.4s ease-in-out infinite;
+}
+
+.demo-dot.is-off {
+  background: var(--ink-faint);
+  animation: none;
+}
+
+@keyframes demo-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The opening card. The scrim is light enough to keep the workbench visible,
+   because the point is that it is there to be taken over. */
+.demo-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(6 9 12 / 0.62);
+}
+
+.demo-card {
+  width: min(30rem, 100%);
+  padding: var(--space-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.demo-card h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+}
+
+.demo-card p {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.demo-card .hint {
+  margin-bottom: var(--space-4);
+}
+
+.demo-points {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.demo-points li {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.demo-points strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.demo-num {
+  padding-top: 0.1em;
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-dot {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

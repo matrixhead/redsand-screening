@@ -15,6 +15,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
+from .demo import chat_kwargs
 from .prefill import MODEL, URL
 
 TIMEOUT = 10  # seconds; a rewrite is one short call, not a conversation
@@ -113,6 +114,7 @@ def rewrite(msg: str, instruction: str | None = None) -> str | None:
         max_completion_tokens=MAX_TOKENS,
         timeout=TIMEOUT,
         max_retries=0,
+        **chat_kwargs(),
     )
     try:
         reply = chat.invoke(messages)

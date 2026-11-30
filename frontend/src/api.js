@@ -1,8 +1,50 @@
 // Same origin in the container, where the API also serves the built UI.
 const API = import.meta.env.VITE_API_BASE_URL ?? ''
 
-async function request(path, options) {
-  const res = await fetch(`${API}${path}`, options)
+// The demo switch lives in this browser and travels as a header, so the server
+// never has to remember it and one browser cannot flip another's.
+export const DEMO_KEY = 'swiftroute:demo-on'
+
+// The browser also names its own data copy, so the several calls a page fires
+// at once all land in the same one. 32 hex characters, made once per browser.
+const SID_KEY = 'swiftroute:sid'
+let sessionId = null
+
+// Storage can be switched off by policy. The workbench must still open, so a
+// browser without it gets an id that lasts as long as the tab.
+export function read(key) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function write(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Private mode: this page keeps working, it just forgets on reload.
+  }
+}
+
+function currentSession() {
+  if (sessionId) return sessionId
+  sessionId = read(SID_KEY)
+  if (!sessionId) {
+    // Not randomUUID: the workbench is served over plain http on the office LAN.
+    const bytes = crypto.getRandomValues(new Uint8Array(16))
+    sessionId = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
+    write(SID_KEY, sessionId)
+  }
+  return sessionId
+}
+
+async function request(path, options = {}) {
+  const headers = { ...options.headers }
+  headers['x-session'] = currentSession()
+  if (read(DEMO_KEY) === '1') headers['x-demo'] = '1'
+  const res = await fetch(`${API}${path}`, { ...options, headers })
   if (!res.ok) {
     const error = new Error(`Request failed: ${res.status}`)
     error.status = res.status
@@ -142,3 +184,10 @@ export const updateEntry = (id, changes) =>
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(changes),
   })
+
+// Demo mode: pins the assistant's sampling seed for this browser, and a
+// restart also puts this browser's own copy of the data back to the seed set.
+export const getDemo = () => request('/api/demo')
+
+export const startDemo = () =>
+  request('/api/demo/start?reset=true', { method: 'POST' })

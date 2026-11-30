@@ -4,11 +4,11 @@ from pathlib import Path
 import threading
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import db, store
+from . import db, demo, sessions, store
 from .models import (
     CorpusDocument,
     CorpusHit,
@@ -45,6 +45,10 @@ from .search import search as search_corpus
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init_db()
+    # Every browser works in its own copy, so a restart clears them all and
+    # rebuilds the template from the shared database.
+    sessions.wipe()
+    sessions.build_template()
     # The form only accepts these names, so the assistant only answers with them.
     configure({"driver": store.list_driver_ids()})
     # Compile the schema into a grammar now, not on the operator's first click.
@@ -61,10 +65,69 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# The demo is a per-browser switch, carried by the UI on each call.
+DEMO_HEADER = "x-demo"
+
+
+@app.middleware("http")
+async def browser_session(request: Request, call_next):
+    """Point every API call at its browser's own copy of the data.
+
+    The UI names its session in a header, with a cookie as the fallback for
+    direct callers; one that names neither gets a fresh copy minted before the
+    route runs. Health probes and the static UI have no data use, so they stay
+    on the shared file rather than minting a copy each time.
+    """
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api/"):
+        return await call_next(request)
+    if path == "/api/health":
+        return await call_next(request)
+
+    named = sessions.normalise(request.headers.get(sessions.SESSION_HEADER))
+    session_id = named or sessions.normalise(
+        request.cookies.get(sessions.SESSION_COOKIE)
+    )
+    session_id = sessions.ensure(session_id)
+    request.state.session_id = session_id
+
+    with db.use_path(str(sessions.path_for(session_id))):
+        demo_token = demo.use(request.headers.get(DEMO_HEADER) == "1")
+        try:
+            response = await call_next(request)
+        finally:
+            demo.clear(demo_token)
+
+    # A browser that names its own session needs no cookie.
+    if not named and request.cookies.get(sessions.SESSION_COOKIE) != session_id:
+        response.set_cookie(
+            sessions.SESSION_COOKIE,
+            session_id,
+            max_age=60 * 60 * 24,
+            samesite="lax",
+            path="/",
+        )
+    return response
+
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/demo")
+def demo_state() -> dict[str, Any]:
+    """Whether this browser's demo is on, and the seed the assistant is pinned to."""
+    return demo.state()
+
+
+@app.post("/api/demo/start")
+def demo_start(request: Request, reset: bool = Query(True)) -> dict[str, Any]:
+    """Start the demo for this browser. A restart also reseeds its own copy."""
+    state: dict[str, Any] = {"on": True, "seed": demo.SEED}
+    if reset:
+        state["rows"] = sessions.reset(request.state.session_id)
+    return state
 
 
 @app.get("/api/internal-corpus/search", response_model=list[CorpusHit])

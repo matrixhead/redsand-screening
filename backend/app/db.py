@@ -1,3 +1,4 @@
+import contextvars
 import json
 import os
 import sqlite3
@@ -12,6 +13,27 @@ from .seed import (
 )
 
 DB_PATH = os.environ.get("SWIFTROUTE_DB", "swiftroute.db")
+
+# One request, one database: the middleware points this at the browser's own
+# copy before any store call runs. Outside a request -- startup, the index
+# builder -- it stays on the shared file, which is the template's source.
+_path: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "db_path", default=None
+)
+
+
+def db_path() -> str:
+    return _path.get() or DB_PATH
+
+
+@contextmanager
+def use_path(path: str) -> Iterator[None]:
+    """Run the body against another database file, then go back."""
+    token = _path.set(str(path))
+    try:
+        yield
+    finally:
+        _path.reset(token)
 
 SCHEMA = """
 -- A draft is a quick-captured note: it can still be opened and completed.
@@ -158,7 +180,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(
 
 
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
     # Two processes share the file: the workbench and the index builder. Wait

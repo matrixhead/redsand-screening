@@ -52,6 +52,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
+from .demo import chat_kwargs
 from .models import EntryData, Kind
 
 URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8080")
@@ -298,6 +299,7 @@ def _chat(schema: dict[str, Any]):
         max_completion_tokens=MAX_TOKENS,
         timeout=TIMEOUT,
         max_retries=0,  # one attempt; a second is time the operator does not have
+        **chat_kwargs(),
     ).with_structured_output(schema)
 
 
