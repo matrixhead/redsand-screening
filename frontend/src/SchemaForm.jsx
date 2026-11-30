@@ -31,10 +31,18 @@ function Fields({ node, root, value, onChange, depth = 0, readOnly = false }) {
     const optional = isOptional(field, root)
 
     if (resolved.properties) {
+      // A one-field record whose name repeats the field's own label needs no
+      // heading: "Query" over "Query" reads like a mistake.
+      const children = Object.entries(resolved.properties)
+      const only = children.length === 1 ? children[0] : null
+      const repeated =
+        only &&
+        labelOf(only[0], only[1], unwrap(only[1], root)) === labelOf(key, field)
+
       return (
         <fieldset key={key}>
           {/* The property, not the model, carries the readable name. */}
-          <legend>{labelOf(key, field)}</legend>
+          {!repeated && <legend>{labelOf(key, field)}</legend>}
           <Fields
             node={field}
             root={root}
