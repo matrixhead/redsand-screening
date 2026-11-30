@@ -78,6 +78,14 @@
 
 body {
   margin: 0;
+  /* The shell's route-line drawing: white hairlines on the page canvas. It sits
+     behind every surface, so it reads in the gutters and around the panels. */
+  background-color: var(--canvas);
+  background-image: url('/background.svg');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
 }
 
 /* Quiet scrollbars: the lists are the page, not a browser chrome. */
