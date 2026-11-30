@@ -1,17 +1,13 @@
 import { DEMO_KEY, getDemo, read, resetAll, write } from './api'
 
 // One small store for the demo chrome. The corner control, the intro card and
-// the (later) walkthrough all read the same state, and it has to outlive route
-// changes, so it lives above the page tree.
+// the walkthrough all read the same state, and it has to outlive route changes,
+// so it lives above the page tree.
 //
 // Every browser works in its own copy of the data, so "start the demo" only
 // ever reseeds this browser; nothing here can disturb someone else's screen.
 // The switch itself is local: it travels with each request as a header.
 const SEEN_KEY = 'swiftroute:demo-seen'
-
-// A reset asks for the demo again: the flag survives the reload it causes and
-// is spent as soon as the card has been shown.
-const INTRO_KEY = 'swiftroute:demo-intro'
 
 // Scratch state the walkthrough or the last operator left behind.
 const SESSION_KEYS = [
@@ -56,33 +52,23 @@ function setOn(value) {
   write(DEMO_KEY, value ? '1' : '0')
 }
 
-function takeIntro() {
-  try {
-    if (sessionStorage.getItem(INTRO_KEY) !== '1') return false
-    sessionStorage.removeItem(INTRO_KEY)
-    return true
-  } catch {
-    return false
-  }
-}
-
 // Called once when the app mounts. StrictMode mounts twice in development, so
 // the first call owns the fetch and the second waits for it.
 export function init() {
   if (starting) return starting
   starting = (async () => {
     try {
-      // The first visit joins the demo, and a reset asks for it again. That
-      // browser's copy is minted already seeded, so joining resets nothing.
+      // The first visit joins the demo. That browser's copy is minted already
+      // seeded, so joining resets nothing. While the demo is on, every load
+      // opens on the card: the walkthrough takes the screen from there.
       const first = !seen()
-      const asked = takeIntro()
-      if (first || asked) setOn(true)
+      if (first) setOn(true)
       const server = await getDemo()
       set({
         ready: true,
         on: server.on,
         seed: server.seed,
-        intro: (first || asked) && server.on,
+        intro: server.on,
       })
     } catch {
       // The assistant is optional and so is the demo: without the API, stay out.
@@ -110,17 +96,12 @@ export function exitDemo() {
 }
 
 // The top-bar reset: this browser's copy goes back to the seed set and the
-// demo starts over, intro card and all. Any scratch the last screen left
-// behind is dropped, and the reload picks the seeded rows up everywhere.
+// demo starts over, card and tour. Any scratch the last screen left behind is
+// dropped, and the reload picks the seeded rows up everywhere.
 export async function resetData() {
   const reset = await resetAll()
   for (const key of SESSION_KEYS) sessionStorage.removeItem(key)
   setOn(true)
-  try {
-    sessionStorage.setItem(INTRO_KEY, '1')
-  } catch {
-    // No storage: the data is still reset, only the card is skipped.
-  }
   window.location.hash = '/'
   window.location.reload()
   return reset

@@ -6,7 +6,11 @@ import DemoMode from './DemoMode.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    {/* The demo locks the workbench by making this wrapper's contents inert,
+        so the corner control and the tour card outside it stay live. */}
+    <div id="app">
+      <App />
+    </div>
     <DemoMode />
   </StrictMode>,
 )

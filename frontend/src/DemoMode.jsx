@@ -1,4 +1,6 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import BusyLabel from './BusyLabel'
+import { STEPS, beginTour, endTour } from './demoTour'
 import {
   dismissIntro,
   exitDemo,
@@ -8,27 +10,197 @@ import {
   subscribe,
 } from './demoStore'
 
-// The demo's furniture: a corner control while the demo is on, and the card
-// that explains what it is and how to leave. Once the demo is left, this is
-// gone for good; the top bar keeps the one action that matters, Reset.
+// The demo's furniture: a corner control while the demo is on, the card that
+// explains it, and the walkthrough itself. The workbench below is inert while
+// the demo runs, so the tour is the only thing that can drive it; Exit, bottom
+// left, is the way back to using it by hand.
 export default function DemoMode() {
   const state = useSyncExternalStore(subscribe, getState)
+  const [tour, setTour] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [target, setTarget] = useState(null)
+  const [spot, setSpot] = useState(null)
+  const runs = useRef(new Map())
   const primary = useRef(null)
 
   useEffect(() => {
     init()
   }, [])
 
-  // The card is a short stop, not a trap: Esc closes it, never the demo.
+  // The card is the first stop on every load, so it takes the focus.
   useEffect(() => {
-    if (!state.intro) return
-    primary.current?.focus()
-    const onKey = (event) => {
-      if (event.key === 'Escape') dismissIntro()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    if (state.intro) primary.current?.focus()
   }, [state.intro])
+
+  const step = tour ? STEPS[tour.index] : null
+  const locked = state.ready && state.on
+
+  // Locking is done with inert: it stops clicks, keystrokes and focus in the
+  // workbench in one move. Pages are replaced on navigation, so a mutation
+  // watcher locks each new main in turn. Reset stays live as a demo control,
+  // except while the card is up and covering it.
+  useEffect(() => {
+    const root = document.getElementById('app')
+    if (!root) return
+
+    if (!locked) {
+      unlock(root)
+      return
+    }
+
+    const apply = () => {
+      const selector = state.intro
+        ? 'main, .brand, nav, .appbar-actions > a, .appbar-reset'
+        : 'main, .brand, nav, .appbar-actions > a'
+      for (const element of root.querySelectorAll(selector)) {
+        if (element.hasAttribute('data-demo-lock')) continue
+        element.setAttribute('data-demo-lock', '')
+        element.inert = true
+      }
+    }
+
+    apply()
+    const watcher = new MutationObserver(apply)
+    watcher.observe(root, { childList: true, subtree: true })
+
+    return () => {
+      watcher.disconnect()
+      unlock(root)
+    }
+  }, [locked, state.intro])
+
+  // Leaving the demo ends the walkthrough wherever it had got to.
+  useEffect(() => {
+    if (!state.ready || state.on) return
+    endTour()
+    setTour(null)
+    setBusy(false)
+    setTarget(null)
+    setSpot(null)
+  }, [state.ready, state.on])
+
+  // Run the step's actions once. StrictMode mounts twice in development, so a
+  // second effect joins the first run's promise instead of typing it all again.
+  useEffect(() => {
+    if (!tour || !step || state.intro) return
+    let cancelled = false
+    const key = `${tour.epoch}:${tour.index}`
+    let task = runs.current.get(key)
+
+    if (!task) {
+      setBusy(true)
+      task = Promise.resolve()
+        .then(() => step.prepare?.(tour.epoch))
+        .catch(() => null)
+      runs.current.set(key, task)
+    }
+
+    task.then(() => {
+      if (cancelled) return
+      setBusy(false)
+
+      let tries = 0
+      const settle = () => {
+        if (cancelled) return
+        const found = resolveTarget(step.target)
+        if (!found && tries < 30) {
+          tries += 1
+          window.setTimeout(settle, 100)
+          return
+        }
+        setTarget(found)
+      }
+      settle()
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [tour, step, state.intro])
+
+  // The spotlight follows the step's subject as the page scrolls or the model
+  // fills the form under it.
+  useEffect(() => {
+    if (!target || !target.isConnected) {
+      setSpot(null)
+      return
+    }
+
+    const measure = () => {
+      if (!target.isConnected) {
+        setSpot(null)
+        return
+      }
+      const box = target.getBoundingClientRect()
+      setSpot({
+        top: Math.round(box.top) - 6,
+        left: Math.round(box.left) - 6,
+        width: Math.round(box.width) + 12,
+        height: Math.round(box.height) + 12,
+      })
+    }
+
+    // Tall targets already fill the screen; scrolling them to the middle would
+    // only hide their top. Everything else is brought into view if it sits
+    // under the app bar or below the fold.
+    const box = target.getBoundingClientRect()
+    const tall = box.height > window.innerHeight * 0.7
+    if (!tall && (box.top < 72 || box.bottom > window.innerHeight - 72)) {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+    measure()
+
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(target)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    const timer = window.setInterval(measure, 350)
+
+    return () => {
+      watcher.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', measure, true)
+      window.clearInterval(timer)
+    }
+  }, [target])
+
+  // Keep the keyboard on the card: the workbench itself is not reachable.
+  useEffect(() => {
+    if (!tour || state.intro || busy) return
+    primary.current?.focus()
+  }, [tour, step, state.intro, busy])
+
+  function startTour() {
+    dismissIntro()
+    runs.current.clear()
+    const stamp = beginTour()
+    setBusy(true)
+    setTarget(null)
+    setSpot(null)
+    setTour({ index: 0, epoch: stamp })
+  }
+
+  function next() {
+    if (busy || !tour) return
+    // Close the gap between the click and the next step's effect: without
+    // this, a second click could skip over the step that has not started yet.
+    setBusy(true)
+    setTarget(null)
+    setSpot(null)
+    setTour({ index: tour.index + 1, epoch: tour.epoch })
+  }
+
+  // The badge puts the card back, which also ends the walkthrough: Start begins
+  // it again from the top.
+  function showIntro() {
+    endTour()
+    runs.current.clear()
+    setTour(null)
+    setBusy(false)
+    setTarget(null)
+    setSpot(null)
+    openIntro()
+  }
 
   if (!state.ready || state.failed || !state.on) return null
 
@@ -38,7 +210,7 @@ export default function DemoMode() {
         <button
           type="button"
           className="demo-badge"
-          onClick={openIntro}
+          onClick={showIntro}
           aria-haspopup="dialog"
         >
           <span className="demo-dot" aria-hidden="true" />
@@ -49,13 +221,59 @@ export default function DemoMode() {
         </button>
       </div>
 
+      {tour && !state.intro && (
+        <>
+          {spot && (
+            <div
+              className="demo-spot"
+              style={spot}
+              aria-hidden="true"
+            />
+          )}
+
+          <section
+            className="demo-tour"
+            role="dialog"
+            aria-labelledby="demo-step-title"
+          >
+            <div className="demo-tour-head">
+              <span className="demo-tour-count">
+                Step {tour.index + 1} of {STEPS.length}
+              </span>
+              <span className="demo-tour-dots" aria-hidden="true">
+                {STEPS.map((item, index) => (
+                  <span
+                    key={item.id}
+                    className={
+                      index === tour.index
+                        ? 'demo-tour-dot is-now'
+                        : index < tour.index
+                          ? 'demo-tour-dot is-done'
+                          : 'demo-tour-dot'
+                    }
+                  />
+                ))}
+              </span>
+            </div>
+            <h2 id="demo-step-title">{step.title}</h2>
+            <p>{step.body}</p>
+            <div className="demo-tour-actions">
+              {step.last ? (
+                <button type="button" ref={primary} onClick={exitDemo}>
+                  Exit demo
+                </button>
+              ) : (
+                <button type="button" ref={primary} onClick={next} disabled={busy}>
+                  <BusyLabel busy={busy} idle="Next" active="Working…" />
+                </button>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+
       {state.intro && (
-        <div
-          className="dialog-scrim"
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) dismissIntro()
-          }}
-        >
+        <div className="dialog-scrim">
           <section
             className="dialog-card"
             role="dialog"
@@ -64,29 +282,22 @@ export default function DemoMode() {
           >
             <h2 id="demo-title">Demo mode</h2>
             <p>
-              You are in a guided demo of SwiftRoute Intake. Take over whenever
-              you like.
+              A short guided tour, from a raw driver message to a saved entry,
+              then the route board and the message queue.
             </p>
             <ol className="demo-points">
               <li>
                 <span className="demo-num">1</span>
                 <span>
-                  Leave the demo any time with <strong>Exit</strong>, bottom
-                  left. Nothing here is locked, and it does not come back.
+                  <strong>Exit</strong>, bottom left, leaves the demo at any
+                  time. Until you do, the tour holds the controls and the rest
+                  of the screen is locked.
                 </span>
               </li>
               <li>
                 <span className="demo-num">2</span>
                 <span>
-                  You are working in this browser's own copy of the sample data.{' '}
-                  <strong>Reset</strong>, top right, puts it back to the seed set;
-                  nobody else's work moves.
-                </span>
-              </li>
-              <li>
-                <span className="demo-num">3</span>
-                <span>
-                  While it runs, the assistant is pinned to one seed
+                  The assistant is pinned to one seed
                   {state.seed ? ` (${state.seed})` : ''}, so the same note gives
                   the same answer.
                 </span>
@@ -96,8 +307,8 @@ export default function DemoMode() {
               <button type="button" className="ghost" onClick={exitDemo}>
                 Exit demo
               </button>
-              <button type="button" ref={primary} onClick={dismissIntro}>
-                Got it
+              <button type="button" ref={primary} onClick={startTour}>
+                Start the tour
               </button>
             </div>
           </section>
@@ -105,4 +316,17 @@ export default function DemoMode() {
       )}
     </>
   )
+}
+
+function unlock(root) {
+  for (const element of root.querySelectorAll('[data-demo-lock]')) {
+    element.inert = false
+    element.removeAttribute('data-demo-lock')
+  }
+}
+
+function resolveTarget(target) {
+  if (!target) return null
+  if (typeof target === 'function') return target()
+  return document.querySelector(target)
 }
