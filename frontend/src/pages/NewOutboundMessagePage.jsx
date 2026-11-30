@@ -22,7 +22,7 @@ export default function NewOutboundMessagePage() {
       msg: msg.trim(),
       ...(contact.trim() ? { contact: contact.trim() } : {}),
     })
-      .then(() => navigate('/relations'))
+      .then(() => navigate('/messages'))
       .catch((failure) => {
         if (failure?.status === 400 && failure.detail) {
           setError(`${failure.detail}.`)
@@ -39,7 +39,7 @@ export default function NewOutboundMessagePage() {
     <Shell
       narrow
       actions={
-        <a className="button ghost" href="#/relations">
+        <a className="button ghost" href="#/messages">
           Back
         </a>
       }
@@ -85,7 +85,7 @@ export default function NewOutboundMessagePage() {
           <button type="submit" disabled={saving || !valid}>
             {saving ? 'Saving…' : 'Save draft'}
           </button>
-          <a className="button ghost" href="#/relations">
+          <a className="button ghost" href="#/messages">
             Cancel
           </a>
         </div>

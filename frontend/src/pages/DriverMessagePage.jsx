@@ -69,7 +69,7 @@ export default function DriverMessagePage({ messageId }) {
       contact: contact.trim(),
       ...(markSent ? { sent: true } : {}),
     })
-      .then(() => navigate('/driver-messages'))
+      .then(() => navigate('/messages'))
       .catch((failure) => {
         if (failure?.status === 409) {
           setError('This message has already been sent and cannot be edited.')
@@ -103,7 +103,7 @@ export default function DriverMessagePage({ messageId }) {
     <Shell
       narrow
       actions={
-        <a className="button ghost" href="#/driver-messages">
+        <a className="button ghost" href="#/messages">
           Back
         </a>
       }
@@ -232,7 +232,7 @@ export default function DriverMessagePage({ messageId }) {
             >
               {busy === 'sent' ? 'Sending…' : 'Send'}
             </button>
-            <a className="button ghost" href="#/driver-messages">
+            <a className="button ghost" href="#/messages">
               Cancel
             </a>
           </div>

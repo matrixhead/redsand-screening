@@ -37,7 +37,7 @@ export default function NewDriverMessagePage() {
       msg: msg.trim(),
       ...(contact.trim() ? { contact: contact.trim() } : {}),
     })
-      .then(() => navigate('/driver-messages'))
+      .then(() => navigate('/messages'))
       .catch((failure) => {
         if (failure?.status === 400 && failure.detail) {
           setError(`${failure.detail}.`)
@@ -54,7 +54,7 @@ export default function NewDriverMessagePage() {
     <Shell
       narrow
       actions={
-        <a className="button ghost" href="#/driver-messages">
+        <a className="button ghost" href="#/messages">
           Back
         </a>
       }
@@ -117,7 +117,7 @@ export default function NewDriverMessagePage() {
           <button type="submit" disabled={saving || !valid}>
             {saving ? 'Saving…' : 'Save draft'}
           </button>
-          <a className="button ghost" href="#/driver-messages">
+          <a className="button ghost" href="#/messages">
             Cancel
           </a>
         </div>

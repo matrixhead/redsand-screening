@@ -1,14 +1,12 @@
 import { useRoute } from './router'
 
-// Four screens, four tabs: taking work in, the route board, and the two sides
-// of the inbox.
+// Three screens, three tabs: taking work in, the route board, and the two
+// sides of the line kept apart inside one messages page.
 export default function Nav() {
   const route = useRoute()
   const onRoutes = route === '/routes'
-  const onDrivers =
-    route === '/driver-messages' || route.startsWith('/driver-messages/')
-  const onRelations = route === '/relations' || route.startsWith('/relations/')
-  const onIntake = !onRoutes && !onDrivers && !onRelations
+  const onMessages = route === '/messages' || route.startsWith('/messages/')
+  const onIntake = !onRoutes && !onMessages
 
   return (
     <nav className="tabs" aria-label="Sections">
@@ -27,18 +25,11 @@ export default function Nav() {
         Routes
       </a>
       <a
-        href="#/driver-messages"
-        className={onDrivers ? 'active' : undefined}
-        aria-current={onDrivers ? 'page' : undefined}
+        href="#/messages"
+        className={onMessages ? 'active' : undefined}
+        aria-current={onMessages ? 'page' : undefined}
       >
-        Drivers
-      </a>
-      <a
-        href="#/relations"
-        className={onRelations ? 'active' : undefined}
-        aria-current={onRelations ? 'page' : undefined}
-      >
-        Customers
+        Messages
       </a>
     </nav>
   )
