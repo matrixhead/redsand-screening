@@ -213,6 +213,10 @@ def search(query: str, limit: int = 5) -> list[dict]:
     lexical = _lexical(query)
 
     best_dense = max((score for score, _ in dense.values()), default=0.0)
+    # No embeddings and no keyword index: the index was never built, or the
+    # embedding server is down. Scan the documents instead of giving up.
+    if not dense and not lexical:
+        return _like(query, limit)
     if not lexical and best_dense < MIN_SIMILARITY:
         return []
 

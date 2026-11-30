@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
+import os
+from pathlib import Path
 import threading
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import db, store
 from .models import (
@@ -482,3 +485,14 @@ def update_entry(entry_id: int, payload: EntryUpdate) -> Entry:
         payload.data.model_dump(exclude_none=True) if payload.data is not None else {}
     )
     return Entry(**store.update_entry(entry_id, data))
+
+
+# The built workbench, on the same origin as the API. Mounted last so it only
+# takes what no route claimed. Absent when only the frontend dev server runs.
+_static = Path(
+    os.environ.get(
+        "STATIC_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    )
+)
+if _static.is_dir():
+    app.mount("/", StaticFiles(directory=_static, html=True), name="workbench")

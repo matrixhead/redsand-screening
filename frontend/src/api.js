@@ -1,4 +1,5 @@
-const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+// Same origin in the container, where the API also serves the built UI.
+const API = import.meta.env.VITE_API_BASE_URL ?? ''
 
 async function request(path, options) {
   const res = await fetch(`${API}${path}`, options)

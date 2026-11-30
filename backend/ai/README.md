@@ -10,6 +10,8 @@ Optional. Without it, the form is simply blank and saving works as always.
 
 Then run the backend as usual. Defaults already point at `127.0.0.1:8080`;
 override with `LLAMA_URL` (and `LLAMA_MODEL` for servers that route by name).
+The ports the scripts bind can be moved with `LLAMA_PORT` and `EMBED_PORT`;
+the container uses 18080 and 18081 so the workbench can keep its own port.
 Nothing leaves the machine.
 
 ## Reference search
