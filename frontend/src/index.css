@@ -885,14 +885,16 @@ input[type='radio'] {
   border-bottom-left-radius: 0;
 }
 
+/* The instruction box: one label, one input, one pair of matched actions.
+   Two type steps only — a quiet label and a single control size. */
 .rewrite-menu {
   position: absolute;
   right: 0;
-  bottom: calc(100% + var(--space-2));
+  bottom: calc(100% + var(--space-3));
   z-index: 10;
   display: grid;
   gap: var(--space-3);
-  width: min(18rem, calc(100vw - var(--space-6)));
+  width: min(20rem, calc(100vw - var(--space-6)));
   padding: var(--space-4);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -900,14 +902,48 @@ input[type='radio'] {
   box-shadow: var(--shadow-md);
 }
 
+/* A caret on the bottom edge, aimed at the arrow that opened the box. */
+.rewrite-menu::after {
+  position: absolute;
+  right: calc(var(--space-2) - 1px);
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-bottom-right-radius: 2px;
+  background: var(--surface);
+  content: '';
+  transform: rotate(45deg);
+}
+
+.rewrite-menu .field {
+  gap: var(--space-1);
+}
+
+.rewrite-menu .field > span {
+  font-size: var(--text-label);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.rewrite-menu input {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
 .rewrite-menu .actions {
   justify-content: flex-end;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
 }
 
 .rewrite-menu button {
   min-height: var(--control-sm);
   padding: 0 var(--space-3);
-  font-size: var(--text-label);
+  font-size: var(--text-sm);
 }
 
 .hint {
@@ -1277,6 +1313,9 @@ input[type='radio'] {
 
 .entries {
   display: grid;
+  /* Rows keep their own height even when the list fills a flex column; a lone
+     row would otherwise be stretched down the whole panel by the grid. */
+  align-content: start;
   gap: 0;
   margin: 0;
   padding: 0;
@@ -1285,6 +1324,8 @@ input[type='radio'] {
 
 .entries li {
   display: grid;
+  /* And if a row is stretched anyway, its label and text stay together. */
+  align-content: start;
   gap: var(--space-1);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line);
@@ -1476,6 +1517,13 @@ input[type='radio'] {
 
 .list-panel > p {
   margin: var(--space-4) 0;
+}
+
+/* The list had its heading only in aria-label; give it the same quiet title
+   the inbox panels use, without crowding the first row. */
+.list-panel > .section-title {
+  padding-top: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 
 .list-panel .entries {

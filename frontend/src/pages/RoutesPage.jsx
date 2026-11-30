@@ -108,7 +108,7 @@ export default function RoutesPage() {
       )}
 
       {selected && (
-        <section className="panel">
+        <section className="panel route-panel">
           <h2 className="section-title">
             {selected.route_id} · {selected.city}
           </h2>

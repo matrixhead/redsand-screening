@@ -37,8 +37,9 @@ export default function DemoMode() {
 
   // Locking is done with inert: it stops clicks, keystrokes and focus in the
   // workbench in one move. Pages are replaced on navigation, so a mutation
-  // watcher locks each new main in turn. Reset stays live as a demo control,
-  // except while the card is up and covering it.
+  // watcher locks each new control in turn. Text stays selectable, because the
+  // guides step shows the paste tooltip working on a real selection. Reset
+  // stays live as a demo control, except while the card is up and covering it.
   useEffect(() => {
     const root = document.getElementById('app')
     if (!root) return
@@ -49,9 +50,11 @@ export default function DemoMode() {
     }
 
     const apply = () => {
+      const controls =
+        'main button, main a, main input, main select, main textarea, main summary'
       const selector = state.intro
-        ? 'main, .brand, nav, .appbar-actions > a, .appbar-reset'
-        : 'main, .brand, nav, .appbar-actions > a'
+        ? `${controls}, .brand, nav, .appbar-actions > a, .appbar-reset`
+        : `${controls}, .brand, nav, .appbar-actions > a`
       for (const element of root.querySelectorAll(selector)) {
         if (element.hasAttribute('data-demo-lock')) continue
         element.setAttribute('data-demo-lock', '')
@@ -142,10 +145,15 @@ export default function DemoMode() {
 
     // Tall targets already fill the screen; scrolling them to the middle would
     // only hide their top. Everything else is brought into view if it sits
-    // under the app bar or below the fold.
+    // under the app bar or below the fold. A step can opt out when it has
+    // already scrolled the pane it needs into place.
     const box = target.getBoundingClientRect()
     const tall = box.height > window.innerHeight * 0.7
-    if (!tall && (box.top < 72 || box.bottom > window.innerHeight - 72)) {
+    if (
+      !step?.noScroll &&
+      !tall &&
+      (box.top < 72 || box.bottom > window.innerHeight - 72)
+    ) {
       target.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }
     measure()
@@ -162,7 +170,7 @@ export default function DemoMode() {
       window.removeEventListener('scroll', measure, true)
       window.clearInterval(timer)
     }
-  }, [target])
+  }, [target, step])
 
   // Keep the keyboard on the card: the workbench itself is not reachable.
   useEffect(() => {
@@ -282,8 +290,9 @@ export default function DemoMode() {
           >
             <h2 id="demo-title">Demo mode</h2>
             <p>
-              A short guided tour, from a raw driver message to a saved entry,
-              then the route board and the message queue.
+              This is a tour of SwiftRoute Intake. It shows how simple messages
+              from customers and drivers become structured data that can power
+              the whole operation, with a small local AI model helping.
             </p>
             <ol className="demo-points">
               <li>
@@ -297,9 +306,8 @@ export default function DemoMode() {
               <li>
                 <span className="demo-num">2</span>
                 <span>
-                  The assistant is pinned to one seed
-                  {state.seed ? ` (${state.seed})` : ''}, so the same note gives
-                  the same answer.
+                  The assistant is pinned to one seed until the demo is exited,
+                  so the demo stays deterministic.
                 </span>
               </li>
             </ol>

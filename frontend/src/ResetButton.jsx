@@ -87,7 +87,7 @@ export default function ResetButton() {
             </p>
             {failed && (
               <p className="dialog-error" role="alert">
-                Could not reset. The workbench may be offline.
+                Could not reset. Intake may be offline.
               </p>
             )}
             <div className="dialog-actions">

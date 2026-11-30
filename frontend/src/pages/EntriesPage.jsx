@@ -149,6 +149,7 @@ export default function EntriesPage() {
           {saveError && <p role="alert">{saveError}</p>}
 
           <section className="panel list-panel" aria-label="Entries">
+            <h2 className="section-title">Entries</h2>
             {loading && <p>Loading…</p>}
             {error && <p role="alert">{error}</p>}
 
